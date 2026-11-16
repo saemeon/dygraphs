@@ -1,0 +1,50 @@
+# Log
+
+Append-only. Format: `## [YYYY-MM-DD] decision|done|finding|revisit | title`.
+
+## [2026-04-09] decision | R feature parity is the goal
+The Python API stays as close to R dygraphs as Python idioms allow: every exported `dy*` function becomes a `Dygraph` method without the `dy` prefix, in snake_case. Python-only additions are documented as such. Mapping: `devdocs/architecture.md` "R parity".
+
+## [2026-04-09] done | R parity complete at function level
+`.dependency()` ports `dyDependency` (37 of 37 functions). The constructor gained `periodicity=` with the nine `xts::periodicity$scale` values; `main` → `title` is confirmed as the only constructor rename. `test_r_parity.py` grew from 18 to 27 of 37 methods with explicit R-vs-Python comparisons; the rest are covered through wrapper tests. Fixed the global name collision between `fillplotter.js` and `filledline.js` (gotcha in `devdocs/memory.md`), with two regression tests in `test_plotters.py`.
+
+## [2026-04-09] done | Pythonic UX polish
+`.series([...])` accepts R's error-band list; `_repr_html_` and `.show()` display charts in Jupyter; `.css()` accepts raw CSS strings; `examples/gallery.py` split into the five-chapter package `examples/gallery_pkg/` (byte-identical output); `.sync_group(name)` alias and docstring warnings for `.group()` versus `group=`.
+
+## [2026-04-09] done | Dash renderer cleanup
+Renderer JS moved from a Python f-string to `assets/dash_render.js`. Always destroy and recreate on update, like R; `retain_date_window=True` keeps the zoom (default `False`, as in R). Fixed the `__JS__:` marker slice off-by-one (Dash and Shiny), DPR cropping in multi-canvas capture, and an IIFE-versus-statement bug in `dygraph_strategy()`. Modebar and dash-capture wizard share one capture JS.
+
+## [2026-04-09] decision | Static JS assertions over Selenium for renderer regressions
+`tests/dash/test_render_js_correctness.py` holds one static assertion per bug class; browser tests stay minimal. Static checks run in under a millisecond, a Selenium test takes about 55 s and needs Chrome. Reasons in `devdocs/memory.md` "Tests".
+
+## [2026-04-09] finding | Renderer in `html.Script` does not run
+Moving the renderer into `html.Script(...)` in the layout failed: React does not execute `<script>` tags from its virtual DOM. Reverted to inlining in the per-chart callback body.
+
+## [2026-04-20] decision | `DygraphChart` on dash-wrap, hard cut from `DyGraph`
+The Dash component is `DygraphChart(figure, id=...)`, built on `dash_wrap.ComponentWrapper` (dash-wrap from PyPI, `dygraphs[dash]` dependency). Not named `Graph`: the `dcc.Graph` analogy breaks at the callback, where users write `Output(chart, "data")`, not `"figure"`. No alias for `DyGraph`. The store takes the user's id, so no output helpers are needed; the hidden `dcc.Graph` sink became `Output(store, "data", allow_duplicate=True)`.
+
+## [2026-04-20] decision | Single write channel; opts store removed for 1.0
+Every change goes through `Output(chart, "data")`, as in R. The second store for cosmetic overrides is removed: R has no equivalent, and choosing between two stores added more load than it saved. Revisit if users hit performance walls with large data and slider-driven style changes. Sketch: `devdocs/architecture.md` "Deferred: opts store".
+
+## [2026-04-20] decision | `Dygraph` has no framework methods
+`.to_dash()`, `.to_shiny()` and `dygraph_to_dash()` are dropped, like `plotly.graph_objects.Figure` and R's htmlwidget. Dash uses `DygraphChart(figure=dg, id=...)`; Shiny uses `dygraph_ui(id)` and `render_dygraph(session, id, dg)`. `.to_html()` stays: it renders a standalone page, not a framework wrapper.
+
+## [2026-04-20] decision | `chart_id`, not `id`; private `_to_json`; classmethods for bar data
+`chart.cid` became `chart.chart_id`; `.id` raises an `AttributeError` that points to it, because proxying `id` trips Dash's duplicate-id walk. Public `to_json()` became private `_to_json()` (only `to_html()` uses it). `make_error_bar_data` and `make_custom_bar_data` became the classmethods `Dygraph.error_bar_data` and `Dygraph.custom_bar_data`; the top-level functions are removed. `stacked_bar()` became the class `StackedBarChart` with the `DygraphChart` shape.
+
+## [2026-04-20] done | Dash adapter and dates
+`DygraphChart(None, id=...)` is a valid empty placeholder. Examples and docs use `dash.callback`. `docs/index.md` explains updates from Dash callbacks. Fixed tz-aware date serialisation in annotations, shadings, events and `range_selector(date_window=...)` with `utils.ts_to_utc_iso()`; twelve tests in `tests/dygraphs/test_timezone.py`.
+
+## [2026-04-23] decision | `to_js()` for callbacks; no top-level lazy re-exports
+`Dygraph.to_js()` is the JSON-safe sibling of `to_dict()`: it turns `JS(code)` into `__JS__:code:__JS__` markers that Dash accepts and the renderer resolves, so a callback returns `Dygraph(df).to_js()`. The `*args, **kwargs` lazy re-exports in `dygraphs/__init__.py` are removed because they hid signatures from the IDE; users import from `dygraphs.dash` directly.
+
+## [2026-04-23] done | Shared renderer `render_core.js` (Shiny parity phase 0)
+Rendering logic that Dash and Shiny had each implemented (about 250 lines, already drifting) moved to `assets/render_core.js` with `window.dygraphs.render(container, config, options)`. Dash adds its modebar through a scaffold builder. Fixed three renderer bugs found in an outside merge request: dateWindow ISO → ms, the `Dygraph.Interaction.defaultModel` shim, and `evalExtraJs` before `processJsMarkers` (gotchas in `devdocs/memory.md`). Fixed four integration test groups: the `fillplotter.js` allowlist, the R plotter path in `TestPlotterFamily`, `scale` skipped on both sides in `TestStrictJsonDiff`, and a `ReferenceError` with `group=` in the stacked-bar JS. Full `Dygraph` class docstring for the declarative parameters; mental-model diagram and eight recipes in `docs/index.md`.
+
+## [2026-11-16] decision | Migrated to the toolkit conventions
+Done with `/project-setup migrate` (toolkit spec §7, §8, §12). Labels: `hub: toolkit`, `kind: library`, `stage: alpha`, `naming reference: R dygraphs (builder API), plotly/Dash (adapters)`. New: ROADMAP.md, `devdocs/log.md`, `devdocs/memory.md`, `devdocs/architecture.md`, `.claude/settings.json` with `autoMemoryEnabled: false`, `.python-version`, `MANIFEST.in`. The repo is public; `devdocs/` and ROADMAP.md are committed (owner decision 2026-11-15).
+CLAUDE.md rewritten from 791 lines. Moved: project goal, design, R mapping table, constructor and behaviour parity, Dash and Shiny adapter internals, Dash rationale and the opts-store sketch → `devdocs/architecture.md`. "Open TODOs" done history → the condensed entries above (dates by the commits that added them). Known divergences and gotchas → `devdocs/memory.md`. Shiny parity phases 1–5 → ROADMAP items; "Decisions deferred" → ROADMAP Ideas. Pointers to CLAUDE.md in `docs/index.md`, `examples/empty_placeholder_demo.py`, `src/dygraphs/dash/component.py` and `tests/integration/test_js_asset_parity.py` now point to `devdocs/`.
+Fixed: CLAUDE.md said the reference clones `dygraphs-r/` and `dygraphs-js/` are checked in; they are gitignored since 2026-04-30. CLAUDE.md now says how to clone them.
+Dropped: package file tree, test counts, the ✅ status column and "37/37" line (dated status); "Dependencies" (in `pyproject.toml` and README); lazy imports and "Code style" (imports, type hints, docstrings, naming, line length, toolchain, testing: covered by ruff, pytemplate and `rules/python.md`; its docstring example stated defaults, against the rule); "no `__init__.py` in test dirs" (none exist and nothing depends on it); the `brand-toolkit` workspace line, the dash-wrap vendoring history and the STYLEGUIDE reference (stale); the TODO lifecycle policy (replaced by ROADMAP.md and this log); the `PyDyGraphs/` note (the `.gitignore` comment now explains it).
+`.gitignore`: `!.claude/settings.json` after `.claude/*`. Python: `requires-python >=3.10` stays; `.python-version` 3.13 for development. `MANIFEST.in` keeps the dev files out of the sdist. Kept: CONTRIBUTING.md and CHANGELOG.md (pytemplate). No auto-memory folder existed.
+Not part of this migration: tooling to spec §9 (one toolkit item for all repos).

@@ -10,8 +10,8 @@ full destroy+recreate (same model as R's ``renderDygraph``).
 Every visible change — data AND styling — flows through the single
 ``Output(chart, "data")`` channel. There is no separate "opts" store;
 one write path, one mental model. If your app needs cheap
-cosmetic-only updates without recreating the chart, see CLAUDE.md →
-"Decisions deferred / opts store".
+cosmetic-only updates without recreating the chart, see
+``devdocs/architecture.md`` → "Deferred: opts store".
 
 Run with: ``uv run python examples/empty_placeholder_demo.py``
 """

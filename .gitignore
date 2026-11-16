@@ -1,4 +1,4 @@
-# Legacy code from an earlier implementation. See CLAUDE.md.
+# Legacy code from an earlier implementation; not part of this package.
 /PyDyGraphs/
 
 # Byte-compiled / optimized / DLL files
@@ -163,6 +163,7 @@ _local_notes.md
 # setuptools-scm generated version file
 **/_version.py
 .claude/*
+!.claude/settings.json
 
 dygraphs-js/
 dygraphs-r/

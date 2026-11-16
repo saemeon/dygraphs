@@ -221,7 +221,7 @@ class DygraphChart(ComponentWrapper):
     pushed through the same primary store as a fresh config (full
     destroy+recreate, matching R's ``renderDygraph`` model). There's
     no separate "options override" channel; one write path, one
-    mental model. See CLAUDE.md "Decisions deferred / opts store" if
+    mental model. See ``devdocs/architecture.md`` "Deferred: opts store" if
     you hit a performance wall and want to reintroduce a cheaper
     cosmetic-updates channel.
 

@@ -385,7 +385,7 @@ def toggle(v):
 ```
 
 If you hit a performance wall with large datasets + frequent cosmetic
-updates, see `CLAUDE.md` → *Decisions deferred / opts store* for the
+updates, see `devdocs/architecture.md` → *Deferred: opts store* for the
 preserved design of a cheaper override channel.
 
 ### Empty placeholder

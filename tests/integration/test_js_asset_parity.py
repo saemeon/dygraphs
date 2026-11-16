@@ -46,8 +46,7 @@ _R_INST = _find_r_inst()
 _PY_ASSETS = _R_BASE / "src" / "dygraphs" / "assets"
 
 # Plotter/plugin files whose content intentionally diverges from R.
-# See CLAUDE.md "Done (recent)" entry "Fix shadow() / filled_line() plotter
-# name collision": Python renamed the inner function in fillplotter.js from
+# See devdocs/memory.md "Renderer JS" (plotter name collision): Python renamed the inner function in fillplotter.js from
 # ``filledlineplotter`` to ``fillplotter`` to avoid global-symbol collision
 # with filledline.js when both are injected into the same page. R doesn't
 # have this bug because it inlines plotter source into each series.
