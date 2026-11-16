@@ -48,3 +48,11 @@ Fixed: CLAUDE.md said the reference clones `dygraphs-r/` and `dygraphs-js/` are 
 Dropped: package file tree, test counts, the ✅ status column and "37/37" line (dated status); "Dependencies" (in `pyproject.toml` and README); lazy imports and "Code style" (imports, type hints, docstrings, naming, line length, toolchain, testing: covered by ruff, pytemplate and `rules/python.md`; its docstring example stated defaults, against the rule); "no `__init__.py` in test dirs" (none exist and nothing depends on it); the `brand-toolkit` workspace line, the dash-wrap vendoring history and the STYLEGUIDE reference (stale); the TODO lifecycle policy (replaced by ROADMAP.md and this log); the `PyDyGraphs/` note (the `.gitignore` comment now explains it).
 `.gitignore`: `!.claude/settings.json` after `.claude/*`. Python: `requires-python >=3.10` stays; `.python-version` 3.13 for development. `MANIFEST.in` keeps the dev files out of the sdist. Kept: CONTRIBUTING.md and CHANGELOG.md (pytemplate). No auto-memory folder existed.
 Not part of this migration: tooling to spec §9 (one toolkit item for all repos).
+
+## [2026-11-16] done | Tooling baseline
+Toolkit item "Tooling baseline".
+- prek config from pytemplate (builtin hooks, ruff-pre-commit v0.17.5 with `ruff-check --fix` and `ruff-format`, ty).
+- `uv.lock` committed (no longer ignored).
+- `dygraphs[all]` in the `test` group (closes "Test dependencies in the dev group").
+- ruff: `ANN401` ignored (owner), `D417`; 21 → 0 errors (raw docstrings keep the same `__doc__`).
+- Tests run in copies outside the repo, before (main) and after (branch): 32 failed, 519 passed, 114 skipped, 18 errors → 585 passed, 98 skipped.

@@ -49,6 +49,3 @@ done when: `grep -n "By default" src/dygraphs` finds nothing and `uv run mkdocs 
 
 ### Tests
 
-#### Test dependencies in the dev group
-done when: after `uv sync --group dev`, `uv run pytest -q` has 0 failures and 0 errors on a machine without Rscript and Chrome (those tests skip)
-- Found in the migration (2026-11-16): on main, `uv run pytest -q` gives 32 failed, 519 passed, 114 skipped, 18 errors (Python 3.13.15, dash 4.5.0). 50 of them are `ModuleNotFoundError: No module named 'dash_capture'`; the `test` group lacks dash-capture (and likely dash-wrap and shiny). No code changed in the migration.

@@ -229,14 +229,17 @@ class JS:
         self.code = code
 
     def __repr__(self) -> str:
+        """Return ``JS(<code>)``."""
         return f"JS({self.code!r})"
 
     def __eq__(self, other: object) -> bool:
+        """Compare by JavaScript code."""
         if isinstance(other, JS):
             return self.code == other.code
         return NotImplemented
 
     def __hash__(self) -> int:
+        """Hash the JavaScript code."""
         return hash(self.code)
 
 

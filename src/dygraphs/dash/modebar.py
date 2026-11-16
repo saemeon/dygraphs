@@ -120,7 +120,7 @@ class DyModebarButton:
         button: CaptureButton | None = None,
         icon: str | SvgIcon = "",
         tooltip: str = "Capture",
-    ):
+    ) -> None:
         self.graph_id = graph_id
 
         # Extract from CaptureButton if provided
@@ -132,7 +132,7 @@ class DyModebarButton:
         if hasattr(icon, "to_svg_inner"):
             modeicon = cast("SvgIcon", icon)
             inner = modeicon.to_svg_inner()
-            # Scale to 16×16 (same as default icon size)
+            # Scale to 16x16 (same as default icon size)
             h = 16
             w = round(h * modeicon.width / modeicon.height)
             self.icon = (

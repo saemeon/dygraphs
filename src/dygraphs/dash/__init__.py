@@ -10,8 +10,8 @@ from dygraphs.dash.component import DygraphChart, StackedBarChart
 from dygraphs.dash.modebar import DyModebarButton
 
 __all__ = [
-    "DygraphChart",
     "DyModebarButton",
+    "DygraphChart",
     "StackedBarChart",
     "dygraph_strategy",
 ]

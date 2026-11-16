@@ -267,7 +267,7 @@ class DygraphChart(ComponentWrapper):
     def __init__(
         self,
         figure: Dygraph | None,
-        id: str | None = None,  # noqa: A002
+        id: str | None = None,
         height: str | int = "400px",
         width: str = "100%",
         modebar: bool = True,
@@ -618,7 +618,7 @@ def _build_stacked_bar_js(
 
 
 class StackedBarChart(ComponentWrapper):
-    """Canvas-based stacked bar chart with interactive range selector.
+    r"""Canvas-based stacked bar chart with interactive range selector.
 
     Sibling of :class:`DygraphChart` — same class-based construction
     pattern, same dash-wrap identity mechanics — but a completely
@@ -664,7 +664,7 @@ class StackedBarChart(ComponentWrapper):
 
         chart = StackedBarChart(
             id="bars",
-            initial_data="Date,A,B\\n2024-01-01,1,2\\n2024-01-02,3,4",
+            initial_data="Date,A,B\n2024-01-01,1,2\n2024-01-02,3,4",
             title="Stacked demo",
         )
 
@@ -675,7 +675,7 @@ class StackedBarChart(ComponentWrapper):
 
     def __init__(
         self,
-        id: str | None = None,  # noqa: A002
+        id: str | None = None,
         *,
         initial_data: str = "",
         colors: list[str] | None = None,

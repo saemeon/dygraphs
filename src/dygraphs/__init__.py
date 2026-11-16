@@ -36,18 +36,18 @@ from dygraphs.utils import JS
 
 try:
     from dygraphs._version import __version__
-except ModuleNotFoundError:  # pragma: no cover – editable install before first build
+except ModuleNotFoundError:  # pragma: no cover - editable install before first build
     __version__ = "0.0.0.dev0"
 
 
 __all__ = [
-    # Core
-    "Dygraph",
     "JS",
     # Declarative dataclasses
     "Annotation",
     "Axis",
     "Callbacks",
+    # Core
+    "Dygraph",
     "Event",
     "Highlight",
     "Legend",

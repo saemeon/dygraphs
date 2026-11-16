@@ -165,7 +165,7 @@ def _detect_scale(idx: Any) -> str:
 
 
 class Dygraph:
-    """Builder for a dygraphs chart — framework-agnostic config object.
+    r"""Builder for a dygraphs chart — framework-agnostic config object.
 
     Port of the R ``dygraph()`` constructor and the full family of
     ``dy*()`` pipe functions (``dyOptions``, ``dySeries``, ``dyAxis`` …),
@@ -212,8 +212,7 @@ class Dygraph:
         name if named, else ``"Date"`` for date axes / ``"x"`` otherwise).
     ylab : str | None, optional
         Y-axis label. By default None.
-    periodicity : {"yearly", "quarterly", "monthly", "weekly", \
-"daily", "hourly", "minute", "seconds", "milliseconds"} | None, optional
+    periodicity : {"yearly", "quarterly", "monthly", "weekly", "daily", "hourly", "minute", "seconds", "milliseconds"} | None, optional
         Manually override the auto-detected periodicity of date data.
         Only valid for date-formatted data — passing it with numeric
         data raises :class:`ValueError`. Mirrors R's
@@ -343,7 +342,7 @@ class Dygraph:
 
     From a CSV string:
 
-    >>> chart = Dygraph("Date,A,B\\n2024-01-01,1,2\\n2024-01-02,3,4")
+    >>> chart = Dygraph("Date,A,B\n2024-01-01,1,2\n2024-01-02,3,4")
 
     Synchronise two charts on the x-axis:
 
@@ -3352,13 +3351,13 @@ class Dygraph:
         return unwrap_js_markers(raw)
 
     def to_js(self) -> dict[str, Any]:
-        """Dict ready to ship to a JavaScript consumer (Dash, Shiny, websocket).
+        r"""Return a dict ready to ship to a JavaScript consumer (Dash, Shiny, websocket).
 
         Equivalent to :meth:`to_dict` but with any embedded ``JS(code)``
         objects replaced by ``"__JS__:code:__JS__"`` string markers
         that survive JSON validation. The clientside renderer
         (``dash_render.js``) walks the tree at render time and
-        ``eval``\\ s the markers back to real JavaScript. Use this for
+        ``eval``\ s the markers back to real JavaScript. Use this for
         callback returns targeting a ``DygraphChart``'s data store::
 
             @callback(Output(chart, "data"), Input("btn", "n_clicks"))

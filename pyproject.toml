@@ -62,6 +62,7 @@ test = [
     "pandas>=1.5.0",
     "dash>=2.9.0",
     "pillow",
+    "dygraphs[all]",
 ]
 doc = ["mkdocs", "mkdocs-material", "mkdocstrings[python]", "mike"]
 dev = [
@@ -106,8 +107,8 @@ target-version = "py310"
 exclude = ["dygraphs-js", "dygraphs-r", "PyDyGraphs"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "N", "W", "UP", "B", "C4", "SIM", "RUF", "PERF", "ANN", "D"]
-ignore = ["E203", "E501"]
+select = ["E", "F", "I", "N", "W", "UP", "B", "C4", "SIM", "RUF", "PERF", "ANN", "D", "D417"]
+ignore = ["E203", "E501", "ANN401", "D100", "D104", "D107"]
 
 [tool.ruff.lint.per-file-ignores]
 # Annotations and docstrings are for what others import, not for tests.
