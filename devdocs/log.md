@@ -56,3 +56,6 @@ Toolkit item "Tooling baseline".
 - `dygraphs[all]` in the `test` group (closes "Test dependencies in the dev group").
 - ruff: `ANN401` ignored (owner), `D417`; 21 → 0 errors (raw docstrings keep the same `__doc__`).
 - Tests run in copies outside the repo, before (main) and after (branch): 32 failed, 519 passed, 114 skipped, 18 errors → 585 passed, 98 skipped.
+
+## [2026-11-23] decision | Keep dygraph_ui
+The owner chose to keep the name `dygraph_ui` for the Shiny output; no rename to `output_dygraph`, so existing apps do not break.

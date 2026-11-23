@@ -23,10 +23,7 @@ done when: a static test asserts that the Shiny handler calls `window.dygraphs.r
 #### Shiny render decorator
 done when: `@render_dygraph` on a function that returns a `Dygraph` renders in Shiny Core and Shiny Express, returning `None` clears the chart, and the functional `render_dygraph(session, id, dg)` still works
 - Subclass `shiny.render.renderer.Renderer[Dygraph | None]`.
-- Q: Rename `dygraph_ui` → `output_dygraph`?
-  - why: public API change; the decorator makes the pair read like Shiny's `ui.output_plot` and `@render.plot`, but existing apps break
-  - options: hard cut (stage alpha) | rename with a deprecated `dygraph_ui` alias | keep `dygraph_ui`
-  - proposed: hard cut together with the decorator, with a CHANGELOG "Breaking" line
+- Keep `dygraph_ui`; no rename to `output_dygraph` (owner, 2026-11-23).
 
 #### Shiny stacked bar and modebar
 done when: `StackedBarChart` and the modebar (camera, reset zoom) work in Shiny through framework-neutral assets, and the Dash tests still pass
