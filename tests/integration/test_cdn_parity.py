@@ -9,6 +9,7 @@ Requires Chrome + chromedriver. Skipped if unavailable.
 
 from __future__ import annotations
 
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -170,3 +171,62 @@ class TestRenderParity:
         _open(driver, Dygraph(_DF), cdn=False)
         _no_errors(driver)
         _has_canvas(driver)
+
+
+# ---------------------------------------------------------------------------
+# Time-zone-aware index (fixedtz): custom x-axis ticker and formatters
+# ---------------------------------------------------------------------------
+
+_HOURLY_LABEL = re.compile(r"^\d\d:\d\d$")
+_DAY_LABEL = re.compile(r"^\d\d [A-Z][a-z]{2}$")
+_MONTH_LABEL = re.compile(r"^[A-Z][a-z]{2} \d{4}$")
+
+
+def _x_labels(driver: Any) -> list[str]:
+    return driver.execute_script(
+        "return Array.from(document.querySelectorAll('.dygraph-axis-label-x'))"
+        ".map(function(e){return e.textContent;});"
+    )
+
+
+def _tz_frame(freq: str, periods: int, tz: str) -> pd.DataFrame:
+    idx = pd.date_range("2020-01-01", periods=periods, freq=freq, tz=tz)
+    return pd.DataFrame({"a": range(periods)}, index=idx)
+
+
+@pytest.mark.parametrize("cdn", [True, False], ids=["cdn", "inline"])
+class TestFixedTimezone:
+    """A tz-aware index sets fixedtz; the chart must draw with dygraph.js 1.x and 2.x."""
+
+    @pytest.mark.parametrize("tz", ["UTC", "Asia/Kolkata"])
+    def test_hourly_labels_in_index_timezone(self, driver, cdn, tz) -> None:
+        _open(driver, Dygraph(_tz_frame("h", 48, tz)), cdn=cdn)
+        _no_errors(driver)
+        _has_canvas(driver)
+        labels = _x_labels(driver)
+        assert labels, "no x-axis labels drawn"
+        # Ticks sit on whole hours of the index time zone. Kolkata is UTC+05:30,
+        # so labels in any other zone would end in ':30'.
+        times = [s for s in labels if _HOURLY_LABEL.match(s)]
+        assert times and all(s.endswith(":00") for s in times), labels
+        assert "02 Jan" in labels, labels
+        assert all(_HOURLY_LABEL.match(s) or _DAY_LABEL.match(s) for s in labels)
+
+    @pytest.mark.parametrize("tz", ["UTC", "Asia/Kolkata"])
+    def test_daily_labels(self, driver, cdn, tz) -> None:
+        _open(driver, Dygraph(_tz_frame("D", 60, tz)), cdn=cdn)
+        _no_errors(driver)
+        _has_canvas(driver)
+        labels = _x_labels(driver)
+        assert labels, "no x-axis labels drawn"
+        assert all(_DAY_LABEL.match(s) or _MONTH_LABEL.match(s) for s in labels), labels
+
+    def test_monthly_labels(self, driver, cdn) -> None:
+        _open(driver, Dygraph(_tz_frame("MS", 36, "UTC")), cdn=cdn)
+        _no_errors(driver)
+        _has_canvas(driver)
+        labels = _x_labels(driver)
+        assert labels, "no x-axis labels drawn"
+        assert all(_MONTH_LABEL.match(s) or re.match(r"^\d{4}$", s) for s in labels), (
+            labels
+        )

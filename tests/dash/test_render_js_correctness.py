@@ -896,3 +896,28 @@ class TestExtraJsEvalOrder:
                 f"JS('{namespace}') marker resolves. Otherwise the "
                 f"chart silently falls back to the default line plotter."
             )
+
+
+class TestFixedTzTickerApi:
+    """A tz-aware index installs a custom x-axis ticker in ``to_html()``.
+
+    dygraph.js 2.x (the CDN build) has no ``Dygraph.pickDateTickGranularity``,
+    ``Dygraph.TICK_PLACEMENT`` or ``Dygraph.DAILY``-style constants. A ticker
+    that calls them throws a TypeError and the chart draws nothing. The
+    ticker must read the granularity constants from ``Dygraph.Granularity``
+    (2.x) or ``Dygraph`` (1.x) and use no other dygraphs internals.
+    """
+
+    def test_ticker_uses_only_api_of_both_builds(self) -> None:
+        import pandas as pd
+
+        from dygraphs import Dygraph
+
+        idx = pd.date_range("2020-01-01", periods=48, freq="h", tz="UTC")
+        html = Dygraph(pd.DataFrame({"a": range(48)}, index=idx)).to_html()
+        assert "opts.axes.x.ticker" in html
+        for name in ("pickDateTickGranularity", "TICK_PLACEMENT"):
+            assert f"Dygraph.{name}" not in html, name
+        for name in ("DECADAL", "MONTHLY", "DAILY"):
+            assert f"Dygraph.{name}" not in html, name
+        assert "Dygraph.Granularity || Dygraph" in html

@@ -36,6 +36,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   of `dash_capture.MULTI_CANVAS_CAPTURE_JS`. Existing imports keep
   working (`from dygraphs.dash.capture import MULTI_CANVAS_CAPTURE_JS`).
 
+### Fixed
+
+- `to_html()` with a time-zone-aware index drew nothing with the
+  default CDN build (dygraph.js 2.2.1): the x-axis ticker called
+  `Dygraph.pickDateTickGranularity`, which 2.x does not expose. The
+  ticker now keeps its own tick table and works with 1.x and 2.x;
+  labels are in the index time zone.
+
 ### Breaking
 
 - **JS contract change** for direct invokers of

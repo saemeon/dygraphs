@@ -21,6 +21,8 @@ Gotchas, quirks and "deliberate, not a bug". Curated: rewrite entries as things 
 ## Dates
 - Never format tz-aware timestamps with `strftime("...Z")`: for non-UTC zones it writes local wall-clock time with a false `Z`, off by the UTC offset. Use `dygraphs.utils.ts_to_utc_iso()`, which converts to UTC first. Tests: `tests/dygraphs/test_timezone.py`.
 
+- `to_html(cdn=True)` loads dygraph.js 2.2.1; `cdn=False` and plotters inline the bundled 1.1.1. 2.x has no `Dygraph.pickDateTickGranularity`, `Dygraph.TICK_PLACEMENT` or `Dygraph.DAILY`; the constants live in `Dygraph.Granularity` with other numbers. JS that touches dygraphs internals must work on both (`TestFixedTimezone`, `TestFixedTzTickerApi`).
+
 ## Tests
 - Prefer static assertions on the generated JS over Selenium. DPR math, IIFE wrapping, slice off-by-ones and drift between shared sources are cheap to catch as string checks (under a millisecond) and expensive in a browser (about 55 s per test plus Chrome). `tests/dash/test_render_js_correctness.py` holds one assertion per bug class; `tests/integration/` keeps only end-to-end sanity checks.
 - In `test_r_parity.py`, R puts the plotter name at `dg$x$plotter`, not `dg$x$attrs$plotter`. Keys skipped in strict diffs (such as `scale`) must be removed from both sides.

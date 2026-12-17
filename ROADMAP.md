@@ -3,6 +3,7 @@ Python port of R dygraphs, with Dash and Shiny adapters.
 
 ## In progress
 ## Todo
+- Dash and Shiny: honour `fixedtz` in `render_core.js` (tz-aware index); today the labels are in browser-local time, while `to_html()` uses the index time zone (log 2026-12-17)
 ## Review
 ## Ideas
 - Flask blueprint that serves `dash_render.js` as `<script src>` (as htmlwidgets does); worth it only when many charts per page make the duplicated callback bodies a payload problem
@@ -45,4 +46,3 @@ done when: `grep -n "By default" src/dygraphs` finds nothing and `uv run mkdocs 
 - Rule: parameters state meaning, options or unit, never the default (`rules/python.md`).
 
 ### Tests
-

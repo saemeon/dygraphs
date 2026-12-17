@@ -3512,18 +3512,23 @@ class Dygraph:
         var fixedtz = config.fixedtz || false;
         var tzone = config.tzone || 'UTC';
 
-        // Install timezone-aware formatters when fixedtz (R: lines 74-81)
+        // Install timezone-aware formatters when fixedtz (R: lines 74-81).
+        // dygraph.js 1.x puts the granularity constants on Dygraph; 2.x moves
+        // them to Dygraph.Granularity, renumbers them and no longer exposes
+        // pickDateTickGranularity or TICK_PLACEMENT. The ticker below
+        // therefore keeps its own tick table and reads only the constants.
         if (fixedtz && typeof moment !== 'undefined') {{
+            var G = Dygraph.Granularity || Dygraph;
             if (!opts.axes) opts.axes = {{}};
             if (!opts.axes.x) opts.axes.x = {{}};
             if (opts.axes.x.axisLabelFormatter === undefined) {{
                 opts.axes.x.axisLabelFormatter = (function(tz) {{
                     return function(date, granularity) {{
                         var m = moment(date).tz(tz);
-                        if (granularity >= Dygraph.DECADAL) return m.format('YYYY');
-                        if (granularity >= Dygraph.MONTHLY) return m.format('MMM YYYY');
+                        if (granularity >= G.DECADAL) return m.format('YYYY');
+                        if (granularity >= G.MONTHLY) return m.format('MMM YYYY');
                         var frac = m.hour()*3600 + m.minute()*60 + m.second() + m.millisecond();
-                        if (frac === 0 || granularity >= Dygraph.DAILY) return m.format('DD MMM');
+                        if (frac === 0 || granularity >= G.DAILY) return m.format('DD MMM');
                         return m.second() ? m.format('HH:mm:ss') : m.format('HH:mm');
                     }};
                 }})(tzone);
@@ -3542,20 +3547,82 @@ class Dygraph:
             }}
             if (opts.axes.x.ticker === undefined) {{
                 opts.axes.x.ticker = (function(tz) {{
-                    return function(t, e, a, i, r) {{
-                        var gran = Dygraph.pickDateTickGranularity(t, e, a, i);
-                        if (gran < 0) return [];
-                        var n = i('axisLabelFormatter');
-                        var y = [];
-                        var spacing = Dygraph.TICK_PLACEMENT[gran].spacing;
-                        var d = moment(t).tz(tz);
-                        d.millisecond(0);
-                        var v = d.valueOf();
-                        var m = moment(v).tz(tz);
-                        for (; v <= e; v += spacing, m = moment(v).tz(tz)) {{
-                            y.push({{v: v, label: n(m, gran, i, r)}});
+                    // [granularity name, moment unit, step, approx. spacing in ms]
+                    var DAY = 864e5, YEAR = DAY * 365.2425;
+                    var PLACES = [
+                        ['MILLISECONDLY', 'millisecond', 1, 1],
+                        ['TWO_MILLISECONDLY', 'millisecond', 2, 2],
+                        ['FIVE_MILLISECONDLY', 'millisecond', 5, 5],
+                        ['TEN_MILLISECONDLY', 'millisecond', 10, 10],
+                        ['FIFTY_MILLISECONDLY', 'millisecond', 50, 50],
+                        ['HUNDRED_MILLISECONDLY', 'millisecond', 100, 100],
+                        ['FIVE_HUNDRED_MILLISECONDLY', 'millisecond', 500, 500],
+                        ['SECONDLY', 'second', 1, 1e3],
+                        ['TWO_SECONDLY', 'second', 2, 2e3],
+                        ['FIVE_SECONDLY', 'second', 5, 5e3],
+                        ['TEN_SECONDLY', 'second', 10, 1e4],
+                        ['THIRTY_SECONDLY', 'second', 30, 3e4],
+                        ['MINUTELY', 'minute', 1, 6e4],
+                        ['TWO_MINUTELY', 'minute', 2, 12e4],
+                        ['FIVE_MINUTELY', 'minute', 5, 3e5],
+                        ['TEN_MINUTELY', 'minute', 10, 6e5],
+                        ['THIRTY_MINUTELY', 'minute', 30, 18e5],
+                        ['HOURLY', 'hour', 1, 36e5],
+                        ['TWO_HOURLY', 'hour', 2, 72e5],
+                        ['SIX_HOURLY', 'hour', 6, 216e5],
+                        ['DAILY', 'day', 1, DAY],
+                        ['TWO_DAILY', 'day', 2, 2 * DAY],
+                        ['WEEKLY', 'week', 7, 7 * DAY],
+                        ['MONTHLY', 'month', 1, YEAR / 12],
+                        ['QUARTERLY', 'month', 3, YEAR / 4],
+                        ['BIANNUAL', 'month', 6, YEAR / 2],
+                        ['ANNUAL', 'year', 1, YEAR],
+                        ['DECADAL', 'year', 10, 10 * YEAR],
+                        ['CENTENNIAL', 'year', 100, 100 * YEAR]
+                    ];
+                    var GETTER = {{millisecond: 'millisecond', second: 'second',
+                                  minute: 'minute', hour: 'hour', month: 'month',
+                                  year: 'year'}};
+                    return function(a, b, pixels, opts, dg) {{
+                        // Pick the finest granularity whose ticks are at least
+                        // pixelsPerLabel apart (as dygraph.js does).
+                        var ppl = opts('pixelsPerLabel'), place = null;
+                        for (var k = 0; k < PLACES.length; k++) {{
+                            if (G[PLACES[k][0]] === undefined) continue;
+                            if (pixels / Math.round((b - a) / PLACES[k][3]) >= ppl) {{
+                                place = PLACES[k];
+                                break;
+                            }}
                         }}
-                        return y;
+                        if (place === null) return [];
+                        var gran = G[place[0]], unit = place[1], step = place[2];
+                        var formatter = opts('axisLabelFormatter');
+
+                        // First tick: the start of the period in the index
+                        // time zone, at a multiple of step. Weeks start on Sunday.
+                        var m = moment(a).tz(tz);
+                        if (unit === 'week') {{
+                            m.startOf('day').day(0);
+                        }} else {{
+                            if (unit !== 'millisecond') m.startOf(unit);
+                            var get = GETTER[unit];
+                            if (get && unit !== 'hour') m[get](m[get]() - m[get]() % step);
+                        }}
+
+                        var ticks = [];
+                        while (m.valueOf() <= b) {{
+                            var v = m.valueOf();
+                            // Hours step one at a time so that ticks stay on
+                            // multiples of step across DST changes (R: issue 147).
+                            var keep = v >= a && (unit !== 'hour' || m.hour() % step === 0);
+                            if (keep) {{
+                                ticks.push({{v: v, label: formatter.call(dg, new Date(v), gran, opts, dg)}});
+                            }}
+                            if (unit === 'hour') m.add(1, 'hour');
+                            else if (unit === 'week') m.add(7, 'day');
+                            else m.add(step, unit);
+                        }}
+                        return ticks;
                     }};
                 }})(tzone);
             }}

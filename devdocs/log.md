@@ -59,3 +59,6 @@ Toolkit item "Tooling baseline".
 
 ## [2026-11-23] decision | Keep dygraph_ui
 The owner chose to keep the name `dygraph_ui` for the Shiny output; no rename to `output_dygraph`, so existing apps do not break.
+
+## [2026-12-17] done | fixedtz ticker works with dygraph.js 2.x
+`to_html()` with a tz-aware index threw `Dygraph.pickDateTickGranularity is not a function` on the CDN build (2.2.1) and drew nothing; the bundled 1.1.1 build worked. 2.x also drops `Dygraph.TICK_PLACEMENT` and the `Dygraph.DAILY`-style constants, and renumbers the granularities. The ticker now carries its own tick table, reads constants from `Dygraph.Granularity || Dygraph`, and steps in the index time zone with moment-timezone. Tests: `TestFixedTimezone` in `tests/integration/test_cdn_parity.py` (CDN and inline, hourly/daily/monthly, UTC and Asia/Kolkata), `TestFixedTzTickerApi` in `tests/dash/test_render_js_correctness.py`. The Dash and Shiny renderer (`render_core.js`) ignores `fixedtz`: tz-aware charts there draw with browser-local labels.
