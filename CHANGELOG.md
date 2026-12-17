@@ -9,6 +9,55 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## Unreleased
 
+## [0.1.0] - 2026-12-17
+
+### Security
+
+- `to_html()` escapes user text. Before, a chart title, series label,
+  annotation or event text containing `</script>` could run as a script
+  in the page. The page title and the container style now go through
+  `html.escape`, and `<`, `>` and `&` in the inlined config are written
+  as JSON unicode escapes. The code of `JS(...)` objects is unchanged.
+- A user string shaped like a JS marker (`"__JS__:code:__JS__"`) no
+  longer runs as code. `to_html()` shows it as text; `to_js()` raises
+  `ValueError`, because the Dash and Shiny renderer cannot tell it from
+  a real marker. Wrap code in `JS(...)` instead.
+
+### Fixed
+
+- `to_html()` with a time-zone-aware index drew nothing with the
+  default CDN build (dygraph.js 2.2.1): the x-axis ticker called
+  `Dygraph.pickDateTickGranularity`, which 2.x does not expose. The
+  ticker now keeps its own tick table and works with 1.x and 2.x;
+  labels are in the index time zone.
+- Shiny: charts with missing values did not render. `to_js()` now
+  writes NaN and infinite values as `null`.
+- Minute and millisecond data without `.freq` were detected as
+  monthly, so the legend showed month names.
+- Dash and Shiny: a `zoom` callback set with `.callbacks(zoom=...)`
+  never ran. The renderer now calls it before the group zoom sync.
+- `Dygraph(width=, height=)` had no effect. `to_html()` now uses these
+  values when it gets no size of its own.
+- README and docs named `to_json()`, `to_dash()` and `to_shiny()`,
+  which do not exist; they now name `to_js()`.
+
+### Changed
+
+- `to_html(height=, width=)` default to `None`: the constructor size,
+  else `"400px"` and `"100%"` as before. `width` also accepts an int
+  (pixels).
+
+### Development
+
+- Tooling on the toolkit baseline: prek, full ruff rules, test
+  dependencies in dependency groups, `uv.lock`.
+- CI also runs the static renderer tests in `tests/dash/`.
+
+## 0.0.x (up to 0.0.14, 2026-05-07)
+
+The changelog was not versioned for these releases. The entries below
+shipped in 0.0.14 or earlier.
+
 ### Added
 
 - **New `DyModebarButton` class** in `dygraphs.dash` — injects a
@@ -35,14 +84,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - `dygraphs.dash.capture.MULTI_CANVAS_CAPTURE_JS` is now a re-export
   of `dash_capture.MULTI_CANVAS_CAPTURE_JS`. Existing imports keep
   working (`from dygraphs.dash.capture import MULTI_CANVAS_CAPTURE_JS`).
-
-### Fixed
-
-- `to_html()` with a time-zone-aware index drew nothing with the
-  default CDN build (dygraph.js 2.2.1): the x-axis ticker called
-  `Dygraph.pickDateTickGranularity`, which 2.x does not expose. The
-  ticker now keeps its own tick table and works with 1.x and 2.x;
-  labels are in the index time zone.
 
 ### Breaking
 
