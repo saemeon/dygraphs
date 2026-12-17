@@ -303,14 +303,16 @@ def _escape_json_for_html(json_str: str) -> str:
     return re.sub(r"[<>&]", lambda m: _HTML_UNSAFE[m.group(0)], json_str)
 
 
-def _script_safe_json(json_str: str) -> str:
-    """Unwrap ``__JS__`` markers and make the rest safe inside ``<script>``.
+def _script_safe_json(json_str: str, marker: str = "__JS__") -> str:
+    """Unwrap ``JS`` markers and make the rest safe inside ``<script>``.
 
     Only the JSON data is escaped. The code of ``JS`` objects is
     written as it is, because it comes from the developer and must
-    stay valid JavaScript.
+    stay valid JavaScript. A caller that passes a random *marker*
+    makes sure that no user string can be read as a marker.
     """
-    pattern = re.compile(r'"__JS__:(.*?):__JS__"', flags=re.DOTALL)
+    m_ = re.escape(marker)
+    pattern = re.compile(rf'"{m_}:(.*?):{m_}"', flags=re.DOTALL)
     parts = []
     pos = 0
     for m in pattern.finditer(json_str):
@@ -322,9 +324,22 @@ def _script_safe_json(json_str: str) -> str:
 
 
 def serialise_js(obj: Any) -> Any:
-    """Recursively convert ``JS`` objects to ``__JS__`` marker strings."""
+    """Recursively convert ``JS`` objects to ``__JS__`` marker strings.
+
+    Raises
+    ------
+    ValueError
+        If a plain string starts with ``__JS__:``. The browser renderer
+        would run such a string as code.
+    """
     if isinstance(obj, JS):
         return f"__JS__:{obj.code}:__JS__"
+    if isinstance(obj, str) and obj.startswith("__JS__:"):
+        msg = (
+            f"String {obj[:40]!r} starts with '__JS__:', which the browser "
+            "renderer would run as code; wrap code in JS(...) instead"
+        )
+        raise ValueError(msg)
     if isinstance(obj, dict):
         return {k: serialise_js(v) for k, v in obj.items()}
     if isinstance(obj, list):

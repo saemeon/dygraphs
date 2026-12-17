@@ -67,3 +67,26 @@ class TestToHtmlEscaping:
         cb = "function(a, b) { return a < b && b > 0; }"
         html = Dygraph(df).callbacks(draw=JS(cb)).to_html()
         assert cb in html
+
+
+class TestJsMarkerInjection:
+    """A user string shaped like a ``JS`` marker must stay a string."""
+
+    FAKE = "__JS__:alert(1):__JS__"
+
+    def test_to_html_keeps_marker_lookalike_as_text(self, df: pd.DataFrame) -> None:
+        html = Dygraph(df, title=self.FAKE).to_html()
+        assert '"title": alert(1)' not in html
+        assert _config(html)["attrs"]["title"] == self.FAKE
+
+    def test_to_html_still_unwraps_real_js(self, df: pd.DataFrame) -> None:
+        html = Dygraph(df, title=self.FAKE).callbacks(draw="function(g) {}").to_html()
+        assert '"drawCallback": (function(g) {})' in html
+
+    def test_to_js_rejects_marker_lookalike(self, df: pd.DataFrame) -> None:
+        with pytest.raises(ValueError, match="__JS__"):
+            Dygraph(df, title=self.FAKE).to_js()
+
+    def test_to_js_keeps_real_js_markers(self, df: pd.DataFrame) -> None:
+        out = Dygraph(df).callbacks(draw="function(g) {}").to_js()
+        assert out["attrs"]["drawCallback"] == "__JS__:function(g) {}:__JS__"

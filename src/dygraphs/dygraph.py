@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 import html
 import json
+import secrets
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -3340,16 +3341,17 @@ class Dygraph:
         (emits ``__JS__:code:__JS__`` markers) or build their own encoder
         on top of :meth:`to_dict` if they need the raw ``JS`` objects.
         """
+        # A random marker, so that no user string can pass for JS code.
+        marker = f"__JS{secrets.token_hex(8)}__"
 
         def _default(obj: Any) -> Any:
             if isinstance(obj, JS):
-                # Mark for post-processing
-                return f"__JS__:{obj.code}:__JS__"
+                return f"{marker}:{obj.code}:{marker}"
             msg = f"Object of type {type(obj)} is not JSON serializable"
             raise TypeError(msg)
 
         raw = json.dumps(self.to_dict(), default=_default, **kwargs)
-        return _script_safe_json(raw)
+        return _script_safe_json(raw, marker)
 
     def to_js(self) -> dict[str, Any]:
         r"""Return a dict ready to ship to a JavaScript consumer (Dash, Shiny, websocket).
@@ -3369,6 +3371,12 @@ class Dygraph:
         that inline the JS source directly (for example
         :meth:`to_html`, which writes the config straight into a
         ``<script>`` block).
+
+        Raises
+        ------
+        ValueError
+            If a plain string in the config starts with ``__JS__:``,
+            because the renderer would run it as code.
         """
         from dygraphs.utils import serialise_js
 
