@@ -62,3 +62,15 @@ The owner chose to keep the name `dygraph_ui` for the Shiny output; no rename to
 
 ## [2026-12-17] done | fixedtz ticker works with dygraph.js 2.x
 `to_html()` with a tz-aware index threw `Dygraph.pickDateTickGranularity is not a function` on the CDN build (2.2.1) and drew nothing; the bundled 1.1.1 build worked. 2.x also drops `Dygraph.TICK_PLACEMENT` and the `Dygraph.DAILY`-style constants, and renumbers the granularities. The ticker now carries its own tick table, reads constants from `Dygraph.Granularity || Dygraph`, and steps in the index time zone with moment-timezone. Tests: `TestFixedTimezone` in `tests/integration/test_cdn_parity.py` (CDN and inline, hourly/daily/monthly, UTC and Asia/Kolkata), `TestFixedTzTickerApi` in `tests/dash/test_render_js_correctness.py`. The Dash and Shiny renderer (`render_core.js`) ignores `fixedtz`: tz-aware charts there draw with browser-local labels.
+
+## [2026-12-17] done | Code-checked review findings fixed
+A four-model package review (archived session "dygraphs: fixedtz ticker fails on dygraph.js 2.2.1") listed eight findings that it checked in the code. All eight are fixed, each with a test seen failing on the old code:
+- `to_html()` escapes user text: `html.escape` on the page title and container style, and `<`, `>` and `&` as JSON unicode escapes in the inlined config. The code of `JS` objects stays unescaped (`tests/dygraphs/test_html_escaping.py`).
+- A user string shaped like `__JS__:code:__JS__` no longer runs as code. `to_html()` uses a random marker per call; `to_js()` raises `ValueError`, because the Dash and Shiny renderer cannot tell such a string from a marker. The out-of-band marker format (`{"__js__": code}`) changes the `to_js()` output and waits for the owner.
+- `to_js()` writes NaN and infinite values as `null`, so Shiny can send charts with gaps (`test_to_js_json.py`).
+- `_detect_scale` maps calendar offsets by type; minute and millisecond data without `.freq` were detected as monthly (`test_detect_scale.py`).
+- `render_core.js` calls the user's `zoomCallback` before the group-sync one (`TestUserZoomCallbackChained`; checked in Chrome with a Dash app).
+- CI runs `tests/dash/` as well as `tests/dygraphs/`.
+- README and docs named `to_json`, `to_dash` and `to_shiny`, which do not exist (`test_docs_methods.py`).
+- `Dygraph(width=, height=)` sizes the `to_html()` container when `to_html()` gets no size; the adapters keep their own size.
+Not fixed: the findings the reviewers checked only in Chrome (plotters in Dash and Shiny, options that `render_core.js` drops, the error-bar recipe) and the smaller items. Most share one root cause, the two renderers; the owner has not decided yet whether they go to ROADMAP.md.
