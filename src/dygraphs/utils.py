@@ -326,6 +326,10 @@ def _script_safe_json(json_str: str, marker: str = "__JS__") -> str:
 def serialise_js(obj: Any) -> Any:
     """Recursively convert ``JS`` objects to ``__JS__`` marker strings.
 
+    NaN and infinite floats become ``None``, so the result is strict
+    JSON: Shiny sends it with ``json.dumps``, and the browser's
+    ``JSON.parse`` rejects ``NaN``.
+
     Raises
     ------
     ValueError
@@ -334,6 +338,8 @@ def serialise_js(obj: Any) -> Any:
     """
     if isinstance(obj, JS):
         return f"__JS__:{obj.code}:__JS__"
+    if isinstance(obj, float) and not math.isfinite(obj):
+        return None
     if isinstance(obj, str) and obj.startswith("__JS__:"):
         msg = (
             f"String {obj[:40]!r} starts with '__JS__:', which the browser "
