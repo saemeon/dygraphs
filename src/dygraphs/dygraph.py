@@ -6,6 +6,7 @@ Ported from R ``dygraphs/R/dygraph.R`` + all dy* modifier functions.
 from __future__ import annotations
 
 import copy
+import html
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -14,10 +15,10 @@ from dygraphs.utils import (
     DYGRAPH_CSS_CDN,
     DYGRAPH_JS_CDN,
     JS,
+    _script_safe_json,
     auto_colors,
     merge_dicts,
     resolve_stroke_pattern,
-    unwrap_js_markers,
 )
 
 if TYPE_CHECKING:
@@ -3348,7 +3349,7 @@ class Dygraph:
             raise TypeError(msg)
 
         raw = json.dumps(self.to_dict(), default=_default, **kwargs)
-        return unwrap_js_markers(raw)
+        return _script_safe_json(raw)
 
     def to_js(self) -> dict[str, Any]:
         r"""Return a dict ready to ship to a JavaScript consumer (Dash, Shiny, websocket).
@@ -3417,6 +3418,8 @@ class Dygraph:
         """
         height_css = f"{height}px" if isinstance(height, int) else height
         page_title = title or self._attrs.get("title", "dygraphs chart")
+        page_title = html.escape(str(page_title))
+        style = html.escape(f"width:{width}; height:{height_css};")
         config_json = self._to_json()
 
         # Force inline mode when plotters/plugins are used — they depend on
@@ -3472,7 +3475,7 @@ class Dygraph:
 <html><head><meta charset="utf-8"><title>{page_title}</title>
 {js_include}
 {extra_js_blocks}</head><body>
-<div id="chart" style="width:{width}; height:{height_css};"></div>
+<div id="chart" style="{style}"></div>
 <script>
 (function() {{
     var el = document.getElementById('chart');

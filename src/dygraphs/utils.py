@@ -291,6 +291,36 @@ def unwrap_js_markers(json_str: str) -> str:
     )
 
 
+_HTML_UNSAFE = {"<": "\\u003c", ">": "\\u003e", "&": "\\u0026"}
+
+
+def _escape_json_for_html(json_str: str) -> str:
+    """Escape ``<``, ``>`` and ``&`` as JSON unicode escapes.
+
+    The result parses to the same value, but it cannot close a
+    ``<script>`` element or open a new tag when inlined in HTML.
+    """
+    return re.sub(r"[<>&]", lambda m: _HTML_UNSAFE[m.group(0)], json_str)
+
+
+def _script_safe_json(json_str: str) -> str:
+    """Unwrap ``__JS__`` markers and make the rest safe inside ``<script>``.
+
+    Only the JSON data is escaped. The code of ``JS`` objects is
+    written as it is, because it comes from the developer and must
+    stay valid JavaScript.
+    """
+    pattern = re.compile(r'"__JS__:(.*?):__JS__"', flags=re.DOTALL)
+    parts = []
+    pos = 0
+    for m in pattern.finditer(json_str):
+        parts.append(_escape_json_for_html(json_str[pos : m.start()]))
+        parts.append(_unescape_json_string(m))
+        pos = m.end()
+    parts.append(_escape_json_for_html(json_str[pos:]))
+    return "".join(parts)
+
+
 def serialise_js(obj: Any) -> Any:
     """Recursively convert ``JS`` objects to ``__JS__`` marker strings."""
     if isinstance(obj, JS):
