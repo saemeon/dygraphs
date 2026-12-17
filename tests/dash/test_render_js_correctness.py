@@ -921,3 +921,25 @@ class TestFixedTzTickerApi:
         for name in ("DECADAL", "MONTHLY", "DAILY"):
             assert f"Dygraph.{name}" not in html, name
         assert "Dygraph.Granularity || Dygraph" in html
+
+
+class TestUserZoomCallbackChained:
+    """Group zoom sync must call the user's ``zoomCallback``, not replace it.
+
+    ``.callbacks(zoom=...)`` emits ``attrs.zoomCallback``. The renderer
+    sets its own ``zoomCallback`` for group sync; it must keep the user's
+    one and call it with the same arguments.
+    """
+
+    def test_attach_zoom_sync_chains_user_callback(self) -> None:
+        start = ASSET.index("function attachZoomSync(")
+        end = ASSET.index("function attachHighlightSync(")
+        body = ASSET[start:end]
+        saved = re.search(r"var (\w+) = opts\.zoomCallback;", body)
+        assert saved, "attachZoomSync must keep the user's opts.zoomCallback"
+        assign = body.index("opts.zoomCallback = function")
+        assert saved.start() < assign
+        name = saved.group(1)
+        assert re.search(rf"if \({name}\) {name}\(", body[assign:]), (
+            "the new zoomCallback must call the user's one"
+        )

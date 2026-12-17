@@ -124,7 +124,9 @@
             }, 30);
         }
 
-        opts.zoomCallback = function (a, b) {
+        var userZoomCb = opts.zoomCallback;
+        opts.zoomCallback = function (a, b, yRanges) {
+            if (userZoomCb) userZoomCb(a, b, yRanges);
             broadcastZoom([a, b]);
         };
 
