@@ -76,6 +76,7 @@ chart  # auto-displays via _repr_html_
 
 ```python
 from dygraphs.dash import DygraphChart
+
 app.layout = html.Div([DygraphChart(figure=chart, id="my-chart")])
 ```
 
@@ -84,21 +85,21 @@ app.layout = html.Div([DygraphChart(figure=chart, id="my-chart")])
 ```python
 @callback(Output(chart, "data"), Input("btn", "n_clicks"))
 def refresh(n):
-    return Dygraph(df * n).to_js()   # .to_js() is the Dash-safe serialiser
+    return Dygraph(df * n).to_js()  # .to_js() is the Dash-safe serialiser
 ```
 
 **I want an empty placeholder that a callback fills in later.**
 
 ```python
-chart = DygraphChart(None, id="chart")   # data=None; renderer is a no-op
+chart = DygraphChart(None, id="chart")  # data=None; renderer is a no-op
 ```
 
 **I want to read the chart's id from Python.**
 
 ```python
-chart.chart_id   # "my-chart" — NOT chart.id (Dash reserves .id for its
-                 #             duplicate-id validator, so we use a
-                 #             different attribute name)
+chart.chart_id  # "my-chart" — NOT chart.id (Dash reserves .id for its
+#             duplicate-id validator, so we use a
+#             different attribute name)
 ```
 
 **I want symmetric error bars.**
@@ -112,7 +113,7 @@ chart = Dygraph(data, options={"error_bars": True})
 
 ```python
 Dygraph(df1, group="sync")
-Dygraph(df2, group="sync")     # same group name → shared x-axis window
+Dygraph(df2, group="sync")  # same group name → shared x-axis window
 ```
 
 **I want to export a chart to a single HTML file.**
@@ -310,7 +311,9 @@ from dygraphs.dash import DygraphChart, StackedBarChart
 
 chart_a = DygraphChart(figure=Dygraph(df1, group="sync").range_selector(), id="a")
 chart_b = DygraphChart(figure=Dygraph(df2, group="sync").range_selector(), id="b")
-chart_c = StackedBarChart(id="c", initial_data=csv_data, title="Stacked Bar", group="sync")
+chart_c = StackedBarChart(
+    id="c", initial_data=csv_data, title="Stacked Bar", group="sync"
+)
 
 app.layout = html.Div([chart_a, chart_b, chart_c])
 ```
@@ -367,6 +370,7 @@ from dygraphs.dash import DygraphChart
 
 chart = DygraphChart(figure=Dygraph(df), id="my-chart")
 
+
 # Output(chart, "data") and Output("my-chart", "data") are equivalent.
 # ``to_js()`` is the Dash-callback-safe counterpart of ``to_dict()``:
 # embedded ``JS(code)`` objects (default interaction model, custom
@@ -376,6 +380,7 @@ chart = DygraphChart(figure=Dygraph(df), id="my-chart")
 @dash.callback(Output(chart, "data"), Input("refresh", "n_clicks"))
 def refresh(_n):
     return Dygraph(new_df).to_js()
+
 
 # Styling changes go through the same channel — build a fresh config
 # with the new options.  Destroy+recreate is cheap for typical charts.
@@ -444,7 +449,10 @@ from dygraphs.dash import dygraph_strategy
 from dash_capture import capture_element
 
 capture_element(
-    app, "btn", "chart-container", "img-store",
+    app,
+    "btn",
+    "chart-container",
+    "img-store",
     strategy=dygraph_strategy(hide_range_selector=True),
 )
 ```
@@ -453,9 +461,9 @@ capture_element(
 
 ```python
 chart.update(legend={"show": "follow"})  # modify config after construction
-forked = chart.copy()                     # deep copy for variants
-config = chart.to_dict()                  # plain dict (framework-agnostic)
-json_str = chart.to_json()                # JSON with JS functions
+forked = chart.copy()  # deep copy for variants
+config = chart.to_dict()  # plain dict (framework-agnostic)
+json_str = chart.to_json()  # JSON with JS functions
 ```
 
 ## R Function Mapping

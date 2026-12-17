@@ -145,9 +145,9 @@ chart.show()  # uses IPython.display.HTML
 
 ```python
 chart.update(legend={"show": "follow"})  # modify config after construction
-forked = chart.copy()                     # deep copy for variants
-config = chart.to_dict()                  # plain dict (framework-agnostic)
-json_str = chart.to_json()                # JSON with JS functions
+forked = chart.copy()  # deep copy for variants
+config = chart.to_dict()  # plain dict (framework-agnostic)
+json_str = chart.to_json()  # JSON with JS functions
 ```
 
 ## Error Bars
@@ -155,7 +155,7 @@ json_str = chart.to_json()                # JSON with JS functions
 ```python
 from dygraphs import Dygraph
 
-data = Dygraph.error_bar_data(x=[1,2,3], y=[10,20,30], error=[1,2,3])
+data = Dygraph.error_bar_data(x=[1, 2, 3], y=[10, 20, 30], error=[1, 2, 3])
 chart = Dygraph(data, options={"error_bars": True})
 ```
 
@@ -175,7 +175,9 @@ chart_b = DygraphChart(
     figure=Dygraph(df2, group="sync").range_selector(),
     id="b",
 )
-chart_c = StackedBarChart(id="c", initial_data=csv_data, title="Stacked Bar", group="sync")
+chart_c = StackedBarChart(
+    id="c", initial_data=csv_data, title="Stacked Bar", group="sync"
+)
 
 app.layout = html.Div([chart_a, chart_b, chart_c])
 ```
@@ -208,15 +210,12 @@ Files are read eagerly and inlined as `<script>` / `<style>` tags in
 `to_html()` output:
 
 ```python
-chart = (
-    Dygraph(df)
-    .dependency(
-        "Dygraph.Plugins.MyPlugin",
-        version="1.2",
-        src="plugins/",
-        script="my-plugin.js",
-        stylesheet="my-plugin.css",
-    )
+chart = Dygraph(df).dependency(
+    "Dygraph.Plugins.MyPlugin",
+    version="1.2",
+    src="plugins/",
+    script="my-plugin.js",
+    stylesheet="my-plugin.css",
 )
 ```
 
@@ -237,6 +236,7 @@ from dygraphs.dash import DygraphChart
 
 chart = DygraphChart(figure=Dygraph(df), id="my-chart")
 
+
 # Every change — data AND styling — flows through this single write.
 # ``to_js()`` is ``to_dict()`` with any embedded ``JS(...)`` objects
 # (default interaction model, callbacks, custom plotters) converted
@@ -245,6 +245,7 @@ chart = DygraphChart(figure=Dygraph(df), id="my-chart")
 @dash.callback(Output(chart, "data"), Input("refresh", "n_clicks"))
 def refresh(_n):
     return Dygraph(new_df).to_js()
+
 
 @dash.callback(Output(chart, "data"), Input("toggle", "value"))
 def toggle(v):
