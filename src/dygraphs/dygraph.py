@@ -120,23 +120,27 @@ def _detect_scale(idx: Any) -> str:
     except ValueError:
         freq = None
     if freq is not None:
-        freq_str = str(freq).upper()
-        if freq_str.startswith(("YE", "YS", "A", "BA", "BY")):
-            return "yearly"
-        if freq_str.startswith(("QE", "QS", "Q", "BQ")):
-            return "quarterly"
-        if freq_str.startswith(("ME", "MS", "M", "BM")):
-            return "monthly"
-        if freq_str.startswith("W"):
-            return "weekly"
-        if freq_str in ("B", "C") or freq_str.startswith(("D", "BD")):
-            return "daily"
-        if freq_str.startswith("H") or freq_str.startswith("BH"):
-            return "hourly"
-        if freq_str.startswith(("T", "MIN")):
-            return "minute"
-        if freq_str.startswith("S"):
-            return "seconds"
+        # Map calendar offsets by type. Offset strings are ambiguous
+        # ("MS" is month start, "ms" is millisecond, "min" starts with
+        # "M"), and fixed-length offsets are better served by the gap.
+        off = pd.tseries.frequencies.to_offset(freq)
+        if off.n == 1:
+            o = pd.offsets
+            if isinstance(off, (o.YearBegin, o.YearEnd, o.BYearBegin, o.BYearEnd)):
+                return "yearly"
+            if isinstance(
+                off, (o.QuarterBegin, o.QuarterEnd, o.BQuarterBegin, o.BQuarterEnd)
+            ):
+                return "quarterly"
+            if isinstance(
+                off,
+                (o.MonthBegin, o.MonthEnd, o.BusinessMonthBegin, o.BusinessMonthEnd),
+            ):
+                return "monthly"
+            if isinstance(off, o.Week):
+                return "weekly"
+            if isinstance(off, (o.BusinessDay, o.CustomBusinessDay)):
+                return "daily"
     # Fallback: look at median gap
     diffs = idx[1:] - idx[:-1]
     median_ns = int(diffs.median().value) if len(diffs) > 0 else 86400 * 10**9
