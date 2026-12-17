@@ -90,3 +90,19 @@ class TestJsMarkerInjection:
     def test_to_js_keeps_real_js_markers(self, df: pd.DataFrame) -> None:
         out = Dygraph(df).callbacks(draw="function(g) {}").to_js()
         assert out["attrs"]["drawCallback"] == "__JS__:function(g) {}:__JS__"
+
+
+class TestConstructorSize:
+    """``Dygraph(width=, height=)`` sizes the ``to_html()`` container."""
+
+    def test_constructor_size_is_used(self, df: pd.DataFrame) -> None:
+        html = Dygraph(df, width=500, height=250).to_html()
+        assert 'style="width:500px; height:250px;"' in html
+
+    def test_to_html_arguments_win(self, df: pd.DataFrame) -> None:
+        html = Dygraph(df, width=500, height=250).to_html(width="80%", height=300)
+        assert 'style="width:80%; height:300px;"' in html
+
+    def test_defaults_unchanged(self, df: pd.DataFrame) -> None:
+        html = Dygraph(df).to_html()
+        assert 'style="width:100%; height:400px;"' in html

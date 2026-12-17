@@ -234,9 +234,12 @@ class Dygraph:
         collision is intentional, both mirror the R API verbatim.
         By default None (no group — chart is standalone).
     width : int | None, optional
-        Chart width in pixels. By default None (auto — fills container).
+        Chart width in pixels, used by :meth:`to_html`. By default None
+        (auto — fills container). The Dash and Shiny components set
+        their own size.
     height : int | None, optional
-        Chart height in pixels. By default None (auto).
+        Chart height in pixels, used by :meth:`to_html`. By default None
+        (auto).
 
     Other Parameters
     ----------------
@@ -3404,8 +3407,8 @@ class Dygraph:
     def to_html(
         self,
         *,
-        height: str | int = "400px",
-        width: str = "100%",
+        height: str | int | None = None,
+        width: str | int | None = None,
         title: str | None = None,
         cdn: bool = True,
     ) -> str:
@@ -3417,7 +3420,9 @@ class Dygraph:
         Parameters
         ----------
         height, width
-            CSS dimensions for the chart container.
+            CSS dimensions for the chart container; an int is in pixels.
+            If None, the ``height`` and ``width`` given to the
+            constructor, else ``"400px"`` and ``"100%"``.
         title
             HTML ``<title>`` tag. Defaults to the chart title.
         cdn
@@ -3428,10 +3433,15 @@ class Dygraph:
         >>> html_str = Dygraph(df, title="Weather").to_html()
         >>> Path("chart.html").write_text(html_str)
         """
+        if height is None:
+            height = self._height if self._height is not None else "400px"
+        if width is None:
+            width = self._width if self._width is not None else "100%"
         height_css = f"{height}px" if isinstance(height, int) else height
+        width_css = f"{width}px" if isinstance(width, int) else width
         page_title = title or self._attrs.get("title", "dygraphs chart")
         page_title = html.escape(str(page_title))
-        style = html.escape(f"width:{width}; height:{height_css};")
+        style = html.escape(f"width:{width_css}; height:{height_css};")
         config_json = self._to_json()
 
         # Force inline mode when plotters/plugins are used — they depend on
