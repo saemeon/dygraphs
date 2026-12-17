@@ -13,6 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: j178/prek-action@v2
+        env:
+          # The typecheck job runs ty; this job has no uv for the ty hook.
+          SKIP: ty
 
   typecheck:
     runs-on: ubuntu-latest

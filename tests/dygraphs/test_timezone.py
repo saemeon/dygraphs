@@ -53,8 +53,8 @@ class TestTsToUtcIsoHelper:
         assert ts_to_utc_iso(t) == "2024-07-10T10:00:00.000Z"
 
     def test_eastern_timezone_converted(self) -> None:
-        """US/Eastern 12:00 winter (UTC-5) is 17:00 UTC."""
-        t = pd.Timestamp("2024-01-10 12:00:00", tz="US/Eastern")
+        """New York 12:00 winter (UTC-5) is 17:00 UTC."""
+        t = pd.Timestamp("2024-01-10 12:00:00", tz="America/New_York")
         assert ts_to_utc_iso(t) == "2024-01-10T17:00:00.000Z"
 
     def test_accepts_datetime_objects(self) -> None:
@@ -99,7 +99,7 @@ class TestEventTimezone:
     """``.event(x=...)`` must convert tz-aware x to UTC."""
 
     def test_tz_aware_event_converted(self) -> None:
-        x = pd.Timestamp("2024-01-03 12:00", tz="US/Eastern")  # UTC-5 winter
+        x = pd.Timestamp("2024-01-03 12:00", tz="America/New_York")  # UTC-5 winter
         cfg = Dygraph(_df()).event(x, "E").to_dict()
         assert cfg["events"][0]["pos"] == "2024-01-03T17:00:00.000Z"
 
