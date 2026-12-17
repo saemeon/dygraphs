@@ -147,7 +147,7 @@ chart.show()  # uses IPython.display.HTML
 chart.update(legend={"show": "follow"})  # modify config after construction
 forked = chart.copy()  # deep copy for variants
 config = chart.to_dict()  # plain dict (framework-agnostic)
-json_str = chart.to_json()  # JSON with JS functions
+payload = chart.to_js()  # dict with JS as "__JS__" markers, for json.dumps
 ```
 
 ## Error Bars
@@ -326,7 +326,7 @@ button = DyModebarButton(trigger=chart)
 | `dygraph_ui(id) + render_dygraph(...)` | — | Shiny binding (framework-side functions) |
 | `.to_html()` | — | Standalone HTML page |
 | `.to_dict()` | — | Plain dict (framework-agnostic) |
-| `.to_json()` | — | JSON string (with JS markers preserved) |
+| `.to_js()` | — | Dict with JS code as `__JS__` marker strings (JSON-safe) |
 | `Dygraph.from_csv(path)` | — | Load from CSV file |
 
 ### Declarative Dataclasses

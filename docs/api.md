@@ -41,11 +41,9 @@
         - update
         - copy
         - from_csv
-        - to_dash
-        - to_shiny
         - to_html
         - to_dict
-        - to_json
+        - to_js
 
 ## Declarative Dataclasses
 

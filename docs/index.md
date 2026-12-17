@@ -463,7 +463,7 @@ capture_element(
 chart.update(legend={"show": "follow"})  # modify config after construction
 forked = chart.copy()  # deep copy for variants
 config = chart.to_dict()  # plain dict (framework-agnostic)
-json_str = chart.to_json()  # JSON with JS functions
+payload = chart.to_js()  # dict with JS as "__JS__" markers, for json.dumps
 ```
 
 ## R Function Mapping
