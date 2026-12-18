@@ -200,7 +200,7 @@ def test_unsupported_marks_are_problems():
     client = DygraphClient.from_chart(read_axes(ax))
     assert client.problems == [
         "DygraphClient cannot show horizontal bars",
-        "DygraphClient cannot show a text",
+        "DygraphClient shows only texts on a data point of a series: 'note'",
     ]
     assert write(read_axes(ax), DygraphClient()) == client.problems
     assert client.to_dygraph().to_dict()["attrs"]["labels"][1:] == ["a"]
@@ -210,9 +210,9 @@ def test_from_matplotlib_warns_or_raises_on_problems():
     fig, ax = plt.subplots()
     ax.plot([0, 1], [1, 2])
     ax.text(0.5, 0.5, "note")
-    with pytest.warns(UserWarning, match="cannot show a text"):
+    with pytest.warns(UserWarning, match="texts on a data point"):
         Dygraph.from_matplotlib(fig)
-    with pytest.raises(ValueError, match="cannot show a text"):
+    with pytest.raises(ValueError, match="texts on a data point"):
         Dygraph.from_matplotlib(fig, strict=True)
 
 
@@ -412,3 +412,30 @@ def test_symlog_is_a_problem():
     ax.set_yscale("symlog")
     client = DygraphClient.from_chart(read_axes(ax))
     assert client.problems == ["DygraphClient cannot show a y scale 'symlog'"]
+
+
+def test_texts_on_data_points_are_annotations():
+    fig, ax = plt.subplots()
+    ax.plot(DAYS, [1, 2, 3], label="a")
+    ax.text(DAYS[1], 2, "peak")
+    ax.annotate(
+        "start", xy=(DAYS[0], 1), xytext=(DAYS[1], 0.5), arrowprops={"arrowstyle": "->"}
+    )
+    annotations = convert(fig)["annotations"]
+    assert [(a["x"], a["shortText"], a["series"]) for a in annotations] == [
+        ("2024-01-02T00:00:00.000Z", "peak", "a"),
+        ("2024-01-01T00:00:00.000Z", "start", "a"),
+    ]
+    assert annotations[0]["width"] == 7 * 4 + 8
+
+
+def test_text_off_the_series_is_a_problem():
+    _fig, ax = plt.subplots()
+    ax.plot([0, 1], [1, 2], label="a")
+    ax.text(0.5, 1.5, "between")
+    ax.text(0.1, 0.9, "corner", transform=ax.transAxes)
+    client = DygraphClient.from_chart(read_axes(ax))
+    assert client.problems == [
+        "DygraphClient shows only texts on a data point of a series: 'between'",
+        "DygraphClient shows only texts on a data point",
+    ]

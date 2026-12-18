@@ -77,6 +77,7 @@ class DygraphClient(ChartClient):
         self._shadings: list[dict[str, Any]] = []
         self._events: list[dict[str, Any]] = []
         self._limits: list[dict[str, Any]] = []
+        self._annotations: list[dict[str, Any]] = []
         self._labels: dict[str, str] = {}
         self._ranges: dict[str, tuple[float, float]] = {}
         self._auto_ranges: dict[str, tuple[float, float]] = {}
@@ -299,6 +300,36 @@ class DygraphClient(ChartClient):
         self._shadings.append(shading)
         return self
 
+    def text(self, mark: ir.Text) -> Self:
+        """Add a text that sits on a data point of a series as an annotation.
+
+        The point is the arrow's tip if the text has an arrow, else the text's
+        anchor. dygraphs draws an annotation as a small box on the point, with
+        the text as its tooltip too; other texts are problems.
+        """
+        _check_axes(mark)
+        if mark.xref != "data" or mark.yref != "data":
+            raise Unsupported("DygraphClient shows only texts on a data point")
+        x, y = mark.x, mark.y
+        if mark.arrow_x is not None and mark.arrow_y is not None:
+            x, y = mark.arrow_x, mark.arrow_y
+        series = self._series_at(x, y, mark.yaxis)
+        if series is None:
+            raise Unsupported(
+                f"DygraphClient shows only texts on a data point of a series: {mark.text!r}"
+            )
+        self._annotations.append(
+            {
+                "x": x,
+                "text": mark.text,
+                "tooltip": mark.text,
+                "series": series,
+                # dygraphs' box is 16 px wide unless told: about 7 px a letter.
+                "width": 7 * len(mark.text) + 8,
+            }
+        )
+        return self
+
     # axes and texts ---------------------------------------------------------------
 
     def set_title(self, title: str) -> Self:
@@ -470,6 +501,8 @@ class DygraphClient(ChartClient):
             dg.event(**event)
         for limit in self._limits:
             dg.limit(**limit)
+        for annotation in self._annotations:
+            dg.annotation(**annotation)
         if self._legend is not None:
             dg.legend(show="always")
         return dg
@@ -548,6 +581,18 @@ class DygraphClient(ChartClient):
             kinds.add(self._dates)
         if len(kinds) > 1:
             raise Unsupported("DygraphClient cannot mix dates and numbers on x")
+
+    def _series_at(self, x: Any, y: Any, yaxis: str) -> str | None:
+        """Return the name of the first series with the value y at x, if any."""
+        for s in self._series:
+            if s["yaxis"] != yaxis or x not in s["x"]:
+                continue
+            value = _number(s["y"][s["x"].index(x)])
+            if value is not None and math.isclose(
+                value, float(y), rel_tol=1e-9, abs_tol=1e-12
+            ):
+                return s["name"]
+        return None
 
     def _check_no_stack(self) -> None:
         if any(s["kind"].startswith("stack") for s in self._series):
