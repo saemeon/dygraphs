@@ -63,7 +63,10 @@ class DygraphClient(ChartClient):
     others. Areas, bands and error bars become dygraphs custom bars
     ``[low, value, high]``: the value of an area is its edge away from zero. As
     soon as one series has custom bars, all series get them, as dygraphs
-    requires. dygraphs has one x axis and the y axes "y" and "y2".
+    requires. dygraphs has one x axis and the y axes "y" and "y2". Hollow
+    markers (`ir.Line.filled`, `markerfill`) are drawn filled. Error bars at
+    some points only (``errorevery``) give a band that narrows to the line
+    between them, as dygraphs joins the ends of neighbouring points.
 
     `to_dygraph()` returns the chart. `to_config()` is its `Dygraph.to_dict()`,
     with the changes from `update_config`; the data is inside the config, so
@@ -79,6 +82,7 @@ class DygraphClient(ChartClient):
         self._labels: dict[str, str] = {}
         self._ranges: dict[str, tuple[float, float]] = {}
         self._window: tuple[Any, Any] | None = None
+        self._window_auto = False
         self._periodicity: str | None = None
         self._legend: list[str] | None = None
         self._fill_alpha: float | None = None
@@ -111,6 +115,7 @@ class DygraphClient(ChartClient):
         """
         if mark.interpolate != "linear":
             raise Unsupported("DygraphClient cannot show a stepped area")
+        _check_pattern(mark)
         alpha = _alpha(mark.color)
         if self._fill_alpha not in (None, alpha):
             raise Unsupported("DygraphClient cannot show fills of different opacity")
@@ -127,11 +132,35 @@ class DygraphClient(ChartClient):
 
     def bar(self, mark: ir.Bar) -> Self:
         """Add a series drawn with the bar plotter (`Dygraph.bar_series`)."""
-        if mark.orient != "vertical":
-            raise Unsupported("DygraphClient cannot show horizontal bars")
-        if any(b != 0 for b in mark.bottom):
-            raise Unsupported("DygraphClient cannot show bars that start off zero")
+        _check_bar(mark)
         self._add("bar", mark, list(mark.height), {})
+        return self
+
+    def dodge(self, group: ir.Group) -> Self:
+        """Add bar series side by side, with dygraphs' multi-column plotter.
+
+        The parts share their x positions; dygraphs sets them side by side in
+        their order (`Dygraph.multi_column_group`).
+        """
+        parts = [part for part in group.marks if isinstance(part, ir.Bar)]
+        if len(parts) != len(group.marks):
+            raise Unsupported("DygraphClient dodges plain bars only")
+        for part in parts:
+            _check_bar(part)
+            _check_axes(part)
+            self._check_x(list(part.x))
+        if len({part.yaxis for part in parts}) > 1:
+            raise Unsupported("DygraphClient cannot dodge bars on two y axes")
+        before = len(self._series)
+        try:
+            for part in parts:
+                self._add("dodge", part, list(part.height), {})
+        except Unsupported:
+            del self._series[before:]  # a method that raises changes nothing
+            raise
+        names = [s["name"] for s in self._series[before:]]
+        for s in self._series[before:]:
+            s["group"] = names
         return self
 
     def errorbar(self, mark: ir.ErrorBar) -> Self:
@@ -149,8 +178,15 @@ class DygraphClient(ChartClient):
         ):
             raise Unsupported("DygraphClient attaches error bars to a line or points")
         low, high = _yerrors(errors)
+        # With errorevery, the error bars stand at some of the host's x only.
+        ends = dict(zip(errors.x, zip(low, high, strict=True), strict=True))
+        if not set(ends) <= set(host.x):
+            raise Unsupported("DygraphClient cannot show error bars off their mark")
         self.line(host) if isinstance(host, ir.Line) else self.point(host)
-        self._series[-1].update(low=low, high=high)
+        self._series[-1].update(
+            low=[ends.get(x, (None, None))[0] for x in host.x],
+            high=[ends.get(x, (None, None))[1] for x in host.x],
+        )
         return self
 
     def rule(self, mark: ir.Rule) -> Self:
@@ -181,6 +217,7 @@ class DygraphClient(ChartClient):
         _check_axes(mark)
         if mark.color is None:
             raise Unsupported("DygraphClient cannot show a rectangle without fill")
+        _check_pattern(mark)
         if mark.edgecolor is not None and mark.edgecolor[:7] != mark.color[:7]:
             raise Unsupported("DygraphClient cannot show the edge of a shading")
         fill = _css(mark.color)
@@ -226,13 +263,15 @@ class DygraphClient(ChartClient):
         """Set the shown x range, dygraphs' ``dateWindow``.
 
         With `auto`, the range followed the data: dygraphs then fits the range
-        to the data itself, and the ends are not kept.
+        to the data itself, unless the chart has bars, which dygraphs' fit would
+        cut in half at both ends.
         """
         _check_xaxis(xaxis)
         self._check_x([left, right])
         if left > right:
             raise Unsupported("DygraphClient cannot show an inverted x axis")
-        self._window = None if auto else (left, right)
+        self._window = (left, right)
+        self._window_auto = auto
         return self
 
     def set_ylim(
@@ -311,12 +350,16 @@ class DygraphClient(ChartClient):
                 dg.bar_series(s["name"], **kwargs)
             else:
                 dg.series(s["name"], **kwargs)
+        groups = {tuple(s["group"]): s["yaxis"] for s in series if "group" in s}
+        for names, axis in groups.items():
+            dg.multi_column_group(list(names), axis=axis)
         if "y2" in self._labels:
             dg.axis("y2", label=self._labels["y2"])
         for axis in ("y", "y2"):
             if axis in self._ranges:
                 dg.axis(axis, value_range=self._ranges[axis])
-        if self._window is not None:
+        has_bars = any(s["kind"] in ("bar", "dodge") for s in series)
+        if self._window is not None and (has_bars or not self._window_auto):
             # dygraphs' x range; R sets it only through dyRangeSelector, which
             # would also add the range selector.
             dg._attrs["dateWindow"] = _window(self._window, self._dates)
@@ -416,6 +459,23 @@ class DygraphClient(ChartClient):
         return ordered
 
 
+def _check_bar(mark: ir.Bar) -> None:
+    if mark.orient != "vertical":
+        raise Unsupported("DygraphClient cannot show horizontal bars")
+    if any(b != 0 for b in mark.bottom):
+        raise Unsupported("DygraphClient cannot show bars that start off zero")
+    if mark.colors:
+        raise Unsupported("DygraphClient cannot show bars of different colours")
+    _check_pattern(mark)
+
+
+def _check_pattern(mark: ir.Bar | ir.Area | ir.Rect) -> None:
+    if mark.pattern is not None:
+        raise Unsupported(
+            f"DygraphClient cannot show the fill pattern {mark.pattern!r}"
+        )
+
+
 def _check_axes(mark: Any) -> None:
     _check_xaxis(mark.xaxis)
     _check_yaxis(mark.yaxis)
@@ -468,7 +528,7 @@ def _column(series: dict[str, Any], index: list[Any], bars: bool) -> list[Any]:
         value = None if row is None else _number(series["y"][row])
         if value is None or not bars:
             column.append(value)
-        elif series["low"] is None:
+        elif series["low"] is None or series["low"][row] is None:
             column.append([value, value, value])
         else:
             low, high = series["low"][row], series["high"][row]

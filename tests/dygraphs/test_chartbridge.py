@@ -284,3 +284,48 @@ def test_figure_unread_is_a_problem():
         Dygraph.from_matplotlib(fig)
     with pytest.raises(ValueError, match="not read: figure legend"):
         Dygraph.from_matplotlib(fig, strict=True)
+
+
+def test_bars_side_by_side_share_x_and_multi_column_plotter():
+    fig, ax = plt.subplots()
+    ax.bar([0 - 0.2, 1 - 0.2], [1, 2], width=0.4, label="a")
+    ax.bar([0 + 0.2, 1 + 0.2], [3, 4], width=0.4, label="b")
+    config = convert(fig)
+    series = config["attrs"]["series"]
+    # Both bar series stand on the shared positions 0 and 1.
+    assert config["data"] == [[0.0, 1.0], [1.0, 2.0], [3.0, 4.0]]
+    assert series["a"]["group"] == series["b"]["group"]
+    assert "multiColumnGroupPlotter" in series["a"]["plotter"].code
+
+
+def test_error_bars_on_every_other_point():
+    fig, ax = plt.subplots()
+    ax.errorbar([0, 1, 2, 3], [1, 2, 3, 4], yerr=0.5, errorevery=2, label="e")
+    config = convert(fig)
+    assert config["data"][1] == [
+        [0.5, 1.0, 1.5],
+        [2.0, 2.0, 2.0],
+        [2.5, 3.0, 3.5],
+        [4.0, 4.0, 4.0],
+    ]
+
+
+def test_patterns_and_bar_colours_are_problems():
+    _fig, ax = plt.subplots()
+    ax.plot([0, 1], [1, 2], label="a")
+    ax.bar([0, 1], [1, 2], hatch="/", label="hatched")
+    ax.bar([2, 3], [1, 2], color=["#ff0000", "#0000ff"], label="coloured")
+    client = DygraphClient.from_chart(read_axes(ax))
+    assert client.problems == [
+        "DygraphClient cannot show the fill pattern '/'",
+        "DygraphClient cannot show bars of different colours",
+    ]
+
+
+def test_bars_keep_the_autoscaled_x_range():
+    fig, ax = plt.subplots()
+    ax.bar([0, 1], [1, 2], label="a")
+    left, right = ax.get_xlim()
+    attrs = convert(fig)["attrs"]
+    assert attrs["dateWindow"] == [left, right]
+    assert left < -0.4  # half a bar width beyond the first bar centre
