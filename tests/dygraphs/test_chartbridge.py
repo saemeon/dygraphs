@@ -578,3 +578,21 @@ def test_see_through_points_and_stepped_areas():
     assert attrs["colors"][attrs["labels"].index("p") - 1] == "rgba(255, 0, 0, 0.5)"
     assert series["f"]["stepPlot"] is True
     assert series["b"]["stepPlot"] is True
+
+
+def test_stems_use_the_stem_plotter():
+    fig, ax = plt.subplots()
+    ax.stem([0, 1, 2], [1, -3, 2], label="s")
+    attrs = convert(fig)["attrs"]
+    assert attrs["series"]["s"]["plotter"].code == "stemPlotter"
+    assert attrs["colors"] == ["#1f77b4"]
+    # The base line is a limit at zero; matplotlib's base is red ("C3").
+    events = convert(fig)["events"]
+    assert [(e["pos"], e["color"], e["axis"]) for e in events] == [(0, "#d62728", "y")]
+
+
+def test_stems_off_zero_are_a_problem():
+    _fig, ax = plt.subplots()
+    ax.stem([0, 1, 2], [1, 3, 2], bottom=1, label="s")
+    with pytest.raises(Unsupported, match="stems from zero to their heads only"):
+        DygraphClient().stem(read_axes(ax).marks[0])

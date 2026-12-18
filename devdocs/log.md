@@ -113,3 +113,6 @@ Categories on x take the positions 0, 1, 2, ... in the order they first appear, 
 
 ## [2026-12-18] done | See-through points and stepped areas
 Points with an alpha below 1 take an `rgba(...)` colour, as lines already did. Areas and bands with `step-after` (`fill_between(step="post")`) set `stepPlot`; dygraphs fills steps and steps custom-bar bands. Stacked stepped areas stay a problem (not checked). 1 new test, fails on the old client; checked in the browser.
+
+## [2026-12-18] done | Stems with dygraphs' stem plotter
+`DygraphClient.stem` takes chartir's `stem` group (a `Point` for the heads, a `Rule` per stem, the base `Rule`) to `Dygraph.stem_series`. Stems must start at zero, as the vendored stem plotter draws from zero; other stems are problems. The base line is a limit at zero across the whole plot, where matplotlib draws it over the data range only. Charts with stems keep matplotlib's x and y ranges, so heads at the ends are not cut. 2 new tests, both fail on the old client; checked in the browser.

@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime
 import math
 import re
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from chartbridge import ir
@@ -236,6 +237,34 @@ class DygraphClient(ChartClient):
             s["group"] = names
         if alphas:
             self._fill_alpha = alphas.pop()
+        return self
+
+    def stem(self, group: ir.Group) -> Self:
+        """Add a stem plot with dygraphs' stem plotter (`Dygraph.stem_series`).
+
+        The stems start at zero; the base line becomes a limit at zero, across
+        the whole plot. dygraphs draws the heads as small hollow circles in the
+        colour of the stems.
+        """
+        heads = [m for m in group.marks if isinstance(m, ir.Point)]
+        rules = [m for m in group.marks if isinstance(m, ir.Rule)]
+        stems = [r for r in rules if r.x == r.x2]
+        bases = [r for r in rules if r.x != r.x2]
+        if len(heads) != 1 or len(heads) + len(rules) != len(group.marks):
+            raise Unsupported("DygraphClient shows stems with heads only")
+        head = heads[0]
+        tops = {(r.x, r.y2) for r in stems}
+        if any(r.y != 0 for r in stems) or tops != set(
+            zip(head.x, head.y, strict=True)
+        ):
+            raise Unsupported("DygraphClient shows stems from zero to their heads only")
+        if any(b.y != 0 or b.yaxis != "y" for b in bases):
+            raise Unsupported("DygraphClient shows the base of stems at zero only")
+        color = stems[0].color if stems else head.color
+        self._add("stem", replace(head, color=color), list(head.y), {})
+        for base in bases:
+            line = {"color": _css(base.color), "stroke_pattern": _pattern(base.dash)}
+            self._limits.append({"value": 0, **line})
         return self
 
     def errorbar(self, mark: ir.ErrorBar) -> Self:
@@ -537,6 +566,8 @@ class DygraphClient(ChartClient):
                 kwargs["fill_graph"] = True
             if s["kind"] == "bar":
                 dg.bar_series(s["name"], **kwargs)
+            elif s["kind"] == "stem":
+                dg.stem_series(s["name"], **kwargs)
             else:
                 dg.series(s["name"], **kwargs)
         groups = {
@@ -567,9 +598,12 @@ class DygraphClient(ChartClient):
                 dg.axis(axis, axis_label_formatter=code, value_formatter=code)
         if "y2" in self._labels:
             dg.axis("y2", label=self._labels["y2"])
-        has_bars = any(s["kind"] in ("bar", "dodge", "stack-bar") for s in series)
+        # Bars and stems at the ends of the data would sit on the plot's edge.
+        has_bars = any(
+            s["kind"] in ("bar", "dodge", "stack-bar", "stem") for s in series
+        )
         on_zero = has_bars or any(
-            s["kind"] == "stack-area" or s.get("on_zero") for s in series
+            s["kind"] in ("stack-area", "stem") or s.get("on_zero") for s in series
         )
         for axis in ("y", "y2"):
             # dygraphs' own fit leaves out zero, the foot of bars and areas.
