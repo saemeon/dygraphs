@@ -79,12 +79,14 @@ class DygraphClient(ChartClient):
         self._limits: list[dict[str, Any]] = []
         self._labels: dict[str, str] = {}
         self._ranges: dict[str, tuple[float, float]] = {}
+        self._auto_ranges: dict[str, tuple[float, float]] = {}
         self._window: tuple[Any, Any] | None = None
         self._window_auto = False
         self._periodicity: str | None = None
         self._legend: list[str] | None = None
         self._fill_alpha: float | None = None
         self._dates: bool | None = None
+        self._logscale: set[str] = set()
 
     # marks ------------------------------------------------------------------------
 
@@ -121,10 +123,13 @@ class DygraphClient(ChartClient):
         low = [min(pair) for pair in zip(mark.bottom, top, strict=True)]
         high = [max(pair) for pair in zip(mark.bottom, top, strict=True)]
         width = _px(mark.linewidth) if mark.edgecolor else 0
+        on_zero = not any(low) or not any(high)
+        if not on_zero:
+            self._check_no_stack()
         # The value is the edge away from zero: the low one for an area below zero.
         value = low if not any(high) else high
         self._add("area", mark, value, {"stroke_width": width}, low=low, high=high)
-        self._series[-1]["on_zero"] = not any(low) or not any(high)
+        self._series[-1]["on_zero"] = on_zero
         self._fill_alpha = alpha
         return self
 
@@ -161,9 +166,66 @@ class DygraphClient(ChartClient):
             s["group"] = names
         return self
 
+    def stack(self, group: ir.Group) -> Self:
+        """Add areas or bars stacked on each other, from the lowest up.
+
+        A chart whose only series are one stack of areas uses dygraphs'
+        ``stackedGraph``; otherwise the stack is a group with a stacking plotter
+        (`Dygraph.stacked_ribbon_group`, `Dygraph.stacked_bar_group`). dygraphs
+        draws the first column on top, so the parts take their columns from the
+        top part down; the legend lists them in that order.
+        dygraphs stacks no series with custom bars, so a stack cannot share a
+        chart with bands or error bars.
+        """
+        parts = [p for p in group.marks if isinstance(p, ir.Area | ir.Bar)]
+        kinds = {type(p) for p in parts}
+        if len(parts) != len(group.marks) or len(kinds) != 1:
+            raise Unsupported("DygraphClient stacks plain areas or plain bars only")
+        kind = "stack-bar" if kinds == {ir.Bar} else "stack-area"
+        if any(s["low"] is not None and not s.get("on_zero") for s in self._series):
+            raise Unsupported(
+                "DygraphClient cannot stack series next to bands or error bars"
+            )
+        alphas = set()
+        for part in parts:
+            _check_axes(part)
+            self._check_x(list(part.x))
+            _check_pattern(part)
+            if isinstance(part, ir.Bar):
+                if part.orient != "vertical" or part.colors:
+                    raise Unsupported("DygraphClient stacks plain vertical bars only")
+            elif part.interpolate != "linear":
+                raise Unsupported("DygraphClient cannot stack stepped areas")
+            else:
+                alphas.add(_alpha(part.color))
+        if any(b != 0 for b in parts[0].bottom):
+            raise Unsupported("DygraphClient stacks from zero only")
+        if len({p.yaxis for p in parts}) > 1:
+            raise Unsupported("DygraphClient cannot stack across two y axes")
+        if len(alphas | ({self._fill_alpha} - {None})) > 1:
+            raise Unsupported("DygraphClient cannot show fills of different opacity")
+        before = len(self._series)
+        try:
+            for part in parts:
+                width = 0
+                if isinstance(part, ir.Area) and part.edgecolor:
+                    width = _px(part.linewidth)
+                options = {} if kind == "stack-bar" else {"stroke_width": width}
+                self._add(kind, part, list(part.height), options)
+        except Unsupported:
+            del self._series[before:]  # a method that raises changes nothing
+            raise
+        names = [s["name"] for s in self._series[before:]]
+        for s in self._series[before:]:
+            s["group"] = names
+        if alphas:
+            self._fill_alpha = alphas.pop()
+        return self
+
     def errorbar(self, mark: ir.ErrorBar) -> Self:
         """Add error bars without a mark, as a band with no line."""
         low, high = _yerrors(mark)
+        self._check_no_stack()
         middle = [(lo + hi) / 2 for lo, hi in zip(low, high, strict=True)]
         self._add("errorbar", mark, middle, {"stroke_width": 0}, low=low, high=high)
         return self
@@ -176,6 +238,7 @@ class DygraphClient(ChartClient):
         ):
             raise Unsupported("DygraphClient attaches error bars to a line or points")
         low, high = _yerrors(errors)
+        self._check_no_stack()
         # With errorevery, the error bars stand at some of the host's x only.
         ends = dict(zip(errors.x, zip(low, high, strict=True), strict=True))
         if not set(ends) <= set(host.x):
@@ -284,8 +347,27 @@ class DygraphClient(ChartClient):
             raise Unsupported("DygraphClient cannot show an inverted y axis")
         if auto:
             self._ranges.pop(yaxis, None)
+            self._auto_ranges[yaxis] = (bottom, top)
         else:
             self._ranges[yaxis] = (bottom, top)
+        return self
+
+    def set_xscale(self, value: str, xaxis: str = "x") -> Self:
+        """Show the x axis on a log scale; dygraphs has no other scale."""
+        _check_xaxis(xaxis)
+        if value != "log":
+            raise Unsupported(f"DygraphClient cannot show an x scale {value!r}")
+        if self._dates:
+            raise Unsupported("DygraphClient cannot show dates on a log scale")
+        self._logscale.add("x")
+        return self
+
+    def set_yscale(self, value: str, yaxis: str = "y") -> Self:
+        """Show a y axis on a log scale; dygraphs has no other scale."""
+        _check_yaxis(yaxis)
+        if value != "log":
+            raise Unsupported(f"DygraphClient cannot show a y scale {value!r}")
+        self._logscale.add(yaxis)
         return self
 
     def set_xtimeunit(self, unit: str, xaxis: str = "x") -> Self:
@@ -352,15 +434,32 @@ class DygraphClient(ChartClient):
                 dg.bar_series(s["name"], **kwargs)
             else:
                 dg.series(s["name"], **kwargs)
-        groups = {tuple(s["group"]): s["yaxis"] for s in series if "group" in s}
-        for names, axis in groups.items():
-            dg.multi_column_group(list(names), axis=axis)
+        groups = {
+            tuple(s["group"]): (s["kind"], s["yaxis"]) for s in series if "group" in s
+        }
+        for names, (kind, axis) in groups.items():
+            if kind == "dodge":
+                dg.multi_column_group(list(names), axis=axis)
+            elif kind == "stack-bar":
+                dg.stacked_bar_group(list(names), axis=axis)
+            elif len(names) == len(series):  # the chart is this one stack
+                dg.options(stacked_graph=True, fill_graph=True, **options)
+            else:
+                dg.stacked_ribbon_group(list(names), axis=axis)
+        for axis in ("x", "y", "y2"):
+            if axis in self._logscale:
+                dg.axis(axis, logscale=True)
         if "y2" in self._labels:
             dg.axis("y2", label=self._labels["y2"])
+        has_bars = any(s["kind"] in ("bar", "dodge", "stack-bar") for s in series)
+        on_zero = has_bars or any(
+            s["kind"] == "stack-area" or s.get("on_zero") for s in series
+        )
         for axis in ("y", "y2"):
-            if axis in self._ranges:
-                dg.axis(axis, value_range=self._ranges[axis])
-        has_bars = any(s["kind"] in ("bar", "dodge") for s in series)
+            # dygraphs' own fit leaves out zero, the foot of bars and areas.
+            ranges = {**self._auto_ranges, **self._ranges} if on_zero else self._ranges
+            if axis in ranges:
+                dg.axis(axis, value_range=ranges[axis])
         if self._window is not None and (has_bars or not self._window_auto):
             # dygraphs' x range; R sets it only through dyRangeSelector, which
             # would also add the range selector.
@@ -450,14 +549,39 @@ class DygraphClient(ChartClient):
         if len(kinds) > 1:
             raise Unsupported("DygraphClient cannot mix dates and numbers on x")
 
+    def _check_no_stack(self) -> None:
+        if any(s["kind"].startswith("stack") for s in self._series):
+            raise Unsupported(
+                "DygraphClient cannot show bands or error bars next to a stack"
+            )
+
     def _ordered(self) -> list[dict[str, Any]]:
-        """Return the series, those in the legend first, in the legend's order."""
-        if not self._legend:
-            return list(self._series)
+        """Return the series in column order.
+
+        Those in the legend come first, in the legend's order. dygraphs stacks
+        the first column on top, so the parts of a stack take their slots from
+        the top part down, whatever the legend says.
+        """
+        ordered = list(self._series)
+        if self._legend:
+            rank = {name: i for i, name in reversed(list(enumerate(self._legend)))}
+            last = len(self._legend)
+            ordered.sort(key=lambda s: rank.get(s["name"], last))
+        stacked = [s for s in self._series if s["kind"].startswith("stack")][::-1]
+        slots = [i for i, s in enumerate(ordered) if s["kind"].startswith("stack")]
+        for slot, part in zip(slots, stacked, strict=True):
+            ordered[slot] = part
+        return ordered
         rank = {name: i for i, name in reversed(list(enumerate(self._legend)))}
         ordered = sorted(
             self._series, key=lambda s: rank.get(s["name"], len(self._legend or ()))
         )
+        # dygraphs stacks the first column on top: a stack's parts go in
+        # reverse, the lowest part last.
+        stacked = [s for s in self._series if s["kind"].startswith("stack")][::-1]
+        slots = [i for i, s in enumerate(ordered) if s["kind"].startswith("stack")]
+        for slot, part in zip(slots, stacked, strict=True):
+            ordered[slot] = part
         return ordered
 
 

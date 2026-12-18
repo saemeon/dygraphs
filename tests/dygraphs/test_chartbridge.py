@@ -345,3 +345,70 @@ def test_dodged_bars_with_error_bars_are_a_problem():
     ax.bar([0.2, 1.2], [3, 4], width=0.4, yerr=0.1, label="b")
     with pytest.raises(ValueError, match="on top of each other"):
         Dygraph.from_matplotlib(fig, strict=True)
+
+
+def test_stackplot_alone_uses_stacked_graph():
+    fig, ax = plt.subplots()
+    ax.stackplot(DAYS, [1, 2, 1.5], [0.5, 0.5, 1.0], labels=["coal", "gas"], alpha=0.5)
+    ax.legend(loc="upper left", reverse=True)  # legend lists gas first
+    attrs = convert(fig)["attrs"]
+    config = convert(fig)
+    # The values are the heights. dygraphs stacks the first column on top, so
+    # gas, the upper part, comes first and coal stays at the bottom.
+    assert attrs["labels"][1:] == ["gas", "coal"]
+    assert config["data"][1:] == [[0.5, 0.5, 1.0], [1.0, 2.0, 1.5]]
+    assert (attrs["stackedGraph"], attrs["fillGraph"], attrs["fillAlpha"]) == (
+        True,
+        True,
+        0.5,
+    )
+    assert attrs["axes"]["y"]["valueRange"][0] == 0  # matplotlib's range, from zero
+
+
+def test_stacked_bars_next_to_a_line_use_stacked_bar_group():
+    fig, ax = plt.subplots()
+    ax.bar([0, 1], [1, 2], label="low")
+    ax.bar([0, 1], [3, 1], bottom=[1, 2], label="high")
+    ax.plot([0, 1], [5, 5], label="target")
+    config = convert(fig)
+    series = config["attrs"]["series"]
+    assert config["attrs"]["labels"][1:] == ["high", "low", "target"]
+    assert config["data"][1:] == [[3.0, 1.0], [1.0, 2.0], [5.0, 5.0]]
+    left, right = fig.axes[0].get_ylim()
+    assert config["attrs"]["axes"]["y"]["valueRange"] == [left, right]
+    assert series["low"]["group"] == series["high"]["group"]
+    assert "group" not in series["target"]
+    assert "stackedGraph" not in config["attrs"]
+
+
+def test_stack_next_to_a_band_is_a_problem():
+    def area(label, bottom, height):
+        return ir.Area(x=(0, 1), height=height, bottom=bottom, label=label)
+
+    stack = ir.Group("stack", (area("a", (0, 0), (1, 2)), area("b", (1, 2), (1, 1))))
+    band = area("band", (1, 1), (1, 2))
+    client = DygraphClient().stack(stack)
+    with pytest.raises(Unsupported, match="next to a stack"):
+        client.area(band)
+    client = DygraphClient().area(band)
+    with pytest.raises(Unsupported, match="next to bands"):
+        client.stack(stack)
+    assert [s["name"] for s in client._series] == ["band"]
+
+
+def test_log_scales():
+    fig, ax = plt.subplots()
+    ax.plot([1, 10, 100], [1, 10, 100], label="a")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    attrs = convert(fig)["attrs"]
+    assert attrs["axes"]["x"]["logscale"] is True
+    assert attrs["logscale"] is True
+
+
+def test_symlog_is_a_problem():
+    _fig, ax = plt.subplots()
+    ax.plot([0, 1], [1, 2], label="a")
+    ax.set_yscale("symlog")
+    client = DygraphClient.from_chart(read_axes(ax))
+    assert client.problems == ["DygraphClient cannot show a y scale 'symlog'"]
