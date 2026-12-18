@@ -4083,3 +4083,61 @@ class Dygraph:
         """
         csv_text = Path(path).read_text()
         return cls(csv_text, **kwargs)
+
+    # ---- from_matplotlib (class method) ------------------------------
+
+    @classmethod
+    def from_matplotlib(cls, fig: Any, *, strict: bool = False) -> Dygraph:
+        """Create a Dygraph from a matplotlib figure or Axes.
+
+        Python-only; R dygraphs has no equivalent. chartbridge reads the figure
+        into its chart format, and `dygraphs.chartbridge.DygraphClient` writes
+        that into a Dygraph. Needs the ``matplotlib`` extra.
+
+        Parameters
+        ----------
+        fig : matplotlib.figure.Figure or matplotlib.axes.Axes
+            The chart: a figure with one Axes (and its twin from ``twinx``), or
+            one Axes.
+        strict : bool
+            If True, raise `ValueError` when part of the chart cannot be shown;
+            if False, warn and leave that part out.
+
+        Raises
+        ------
+        ValueError
+            If the figure has more than one chart, or, with `strict`, if part
+            of the chart cannot be shown.
+
+        Warns
+        -----
+        UserWarning
+            If part of the chart cannot be shown and `strict` is False.
+
+        Examples
+        --------
+        >>> fig, ax = plt.subplots()
+        >>> ax.plot(df.index, df["temp"], label="temp")
+        >>> chart = Dygraph.from_matplotlib(fig)
+        """
+        import warnings
+
+        from chartbridge.read import read_axes, read_figure
+        from chartbridge.write import write
+
+        from dygraphs.chartbridge import DygraphClient
+
+        if hasattr(fig, "get_xlim"):
+            chart = read_axes(fig)
+        else:
+            charts = read_figure(fig).charts
+            if len(charts) != 1:
+                msg = f"the figure has {len(charts)} charts; pass one Axes"
+                raise ValueError(msg)
+            chart = charts[0]
+        client = DygraphClient()
+        problems = write(chart, client, strict=strict)
+        if problems:
+            msg = "parts of the chart are left out: " + "; ".join(problems)
+            warnings.warn(msg, stacklevel=2)
+        return client.to_dygraph()

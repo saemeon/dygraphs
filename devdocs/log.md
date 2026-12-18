@@ -74,3 +74,9 @@ A four-model package review (archived session "dygraphs: fixedtz ticker fails on
 - README and docs named `to_json`, `to_dash` and `to_shiny`, which do not exist (`test_docs_methods.py`).
 - `Dygraph(width=, height=)` sizes the `to_html()` container when `to_html()` gets no size; the adapters keep their own size.
 Not fixed: the findings the reviewers checked only in Chrome (plotters in Dash and Shiny, options that `render_core.js` drops, the error-bar recipe) and the smaller items. Most share one root cause, the two renderers; the owner has not decided yet whether they go to ROADMAP.md.
+
+## [2026-12-18] done | Dygraph.from_matplotlib through chartbridge
+`src/dygraphs/chartbridge.py` holds `DygraphClient`, a `chartbridge.client.ChartClient` subclass; `Dygraph.from_matplotlib(fig, strict=False)` reads the figure with chartbridge and writes it to the client. Mapping in `devdocs/architecture.md` "matplotlib". `tests/dygraphs/test_chartbridge.py`: 12 tests with hand-written expected configs (date line, twin axis with different x, band, area on and below zero, error bars, spans and lines on dates, points, steps and bars, problems). Checked in a browser: bands, twin axis, shading, events, bars, steps and points render.
+
+## [2026-12-18] decision | chartbridge client lives in dygraphs, as an optional extra
+The owner decided that chartbridge keeps the `Target` protocol and each library keeps its own client. The extra is `matplotlib` (`chartbridge`, `pandas`), named after what users convert from. The entry point is the classmethod `Dygraph.from_matplotlib`, as `Dygraph.from_csv`; R has no equivalent. Problems become one `UserWarning`, as the conversion is lossy by design; `strict=True` raises. chartbridge is not on PyPI yet, so `pyproject.toml` has a uv path source `../chartbridge`; ROADMAP.md "chartbridge on PyPI" tracks the removal.

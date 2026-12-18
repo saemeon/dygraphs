@@ -63,6 +63,14 @@ R: `dygraph(data, main, xlab, ylab, periodicity, group, elementId, width, height
 - `tests/dygraphs/test_coverage_gaps.py` holds an older parameter-level audit (point shapes, axis branches, group options, annotation fields, range selector edges, CSS, `to_html` variants, JSON edge cases, ribbon plugin).
 - Some storage differs from R on purpose: see `devdocs/memory.md`.
 
+## matplotlib (Python-only)
+`Dygraph.from_matplotlib(fig)` reads a figure with chartbridge (`chartbridge.read`) into chartir, its neutral chart format, and writes that with `chartbridge.write` to `dygraphs.chartbridge.DygraphClient`. The client follows chartbridge's `Target` protocol (matplotlib-shaped methods: `line`, `area`, `rule`, `set_xlim`, ...); every method it does not override raises `Unsupported`, which `write` collects as a problem. chartbridge keeps the protocol; the dygraphs client lives here.
+- The client collects series and builds the `Dygraph` through public methods in `to_dygraph()`. The x values of all series form one column; a series has `None` where it has no value.
+- Areas, bands and error bars become custom bars `[low, value, high]`; once one series has them, all series do (a plain series is `[y, y, y]`). An area with one edge on zero is a filled line (`fill_graph`) when no other series needs custom bars. dygraphs has one `fillAlpha` per chart, so fills of different opacity are a problem.
+- `axvline`/`axhline` become events and limits, `axvspan`/`axhspan` shadings. Only lines and rectangles across the whole plot map.
+- x limits set `attrs.dateWindow` directly: R sets it only through `dyRangeSelector`, which would add the range selector.
+- chartbridge is the optional `matplotlib` extra, imported inside the functions that need it.
+
 ## Dash adapter
 The adapter (`src/dygraphs/dash/`) follows the R htmlwidgets model. Every mechanism is documented in dash-wrap's README or in Dash's docs; nothing is hidden.
 - `DygraphChart(figure, id=...)` inherits from `dash_wrap.ComponentWrapper`. The outer `html.Div` has no id (dash-wrap convention, avoids `DuplicateIdError`). It holds two siblings: `dcc.Store(id=id)` with the config (the chart's identity), and `html.Div(id=f"{id}-container")`, where the JS renders.

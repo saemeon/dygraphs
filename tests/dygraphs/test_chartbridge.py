@@ -1,0 +1,232 @@
+"""Dygraph.from_matplotlib and the chartbridge client: matplotlib → chartir → Dygraph.
+
+Expected configs are written by hand from the figures, not taken from the code.
+Line widths: matplotlib points × 96/72 = dygraphs pixels (1.5 pt → 2.0 px).
+"""
+
+import datetime
+import warnings
+
+import pytest
+
+pytest.importorskip("chartbridge", reason="needs the matplotlib extra (chartbridge)")
+matplotlib = pytest.importorskip("matplotlib")
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt  # noqa: E402
+from chartbridge.read import read_axes  # noqa: E402
+from chartbridge.write import write  # noqa: E402
+
+from dygraphs import Dygraph  # noqa: E402
+from dygraphs.chartbridge import DygraphClient  # noqa: E402
+
+DAYS = [datetime.datetime(2024, 1, day) for day in (1, 2, 3)]
+
+
+@pytest.fixture(autouse=True)
+def _close_figures():
+    yield
+    plt.close("all")
+
+
+def test_date_line_with_pandas_converters():
+    """pandas registers its own date converter on ``df.plot()``; the axis is still a date axis."""
+    import pandas as pd
+
+    pd.plotting.register_matplotlib_converters()
+    try:
+        fig, ax = plt.subplots()
+        ax.plot(DAYS, [1, 2, 3], label="a")
+        config = Dygraph.from_matplotlib(fig, strict=True).to_dict()
+    finally:
+        pd.plotting.deregister_matplotlib_converters()
+    assert config["format"] == "date"
+    assert config["data"][0][0] == "2024-01-01T00:00:00Z"
+
+
+def convert(fig):
+    """Return the config of the figure's Dygraph; fail on any problem."""
+    return Dygraph.from_matplotlib(fig, strict=True).to_dict()
+
+
+def test_date_line():
+    fig, ax = plt.subplots()
+    ax.plot(DAYS, [1, 2, 3], label="a", color="#ff0000", linewidth=3, linestyle="--")
+    ax.set_title("Title")
+    ax.set_xlabel("day")
+    ax.set_ylabel("value")
+    ax.set_xlim(DAYS[0], DAYS[2])
+    ax.set_ylim(0, 4)
+    config = convert(fig)
+    attrs = config["attrs"]
+    assert config["format"] == "date"
+    assert config["data"] == [
+        ["2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z", "2024-01-03T00:00:00Z"],
+        [1.0, 2.0, 3.0],
+    ]
+    assert attrs["labels"] == ["Date", "a"]
+    assert (attrs["title"], attrs["xlabel"], attrs["ylabel"]) == ("Title", "day", "value")
+    assert attrs["colors"] == ["#ff0000"]
+    assert attrs["series"]["a"] == {
+        "axis": "y",
+        "strokeWidth": 4.0,
+        "strokePattern": [7, 3],
+    }
+    assert attrs["axes"]["y"]["valueRange"] == [0, 4]
+    assert attrs["dateWindow"] == ["2024-01-01T00:00:00.000Z", "2024-01-03T00:00:00.000Z"]
+    assert "customBars" not in attrs
+    assert attrs["legend"] == "auto"  # the figure has no legend
+
+
+def test_twin_axis_and_different_x():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [1, 2, 3], label="left", color="#0000ff")
+    twin = ax.twinx()
+    twin.plot([1, 2, 3], [10, 20, 30], label="right", color="#008000")
+    twin.set_ylabel("R")
+    twin.set_ylim(0, 40)
+    config = convert(fig)
+    attrs = config["attrs"]
+    assert config["format"] == "numeric"
+    assert config["data"] == [
+        [0.0, 1.0, 2.0, 3.0],
+        [1.0, 2.0, 3.0, None],
+        [None, 10.0, 20.0, 30.0],
+    ]
+    assert attrs["labels"][1:] == ["left", "right"]
+    assert attrs["series"]["left"]["axis"] == "y"
+    assert attrs["series"]["right"]["axis"] == "y2"
+    assert attrs["y2label"] == "R"
+    assert attrs["axes"]["y2"]["valueRange"] == [0, 40]
+    assert attrs["connectSeparatedPoints"] is True
+
+
+def test_band_becomes_custom_bars_and_legend_orders_series():
+    fig, ax = plt.subplots()
+    ax.fill_between([0, 1, 2], [0, 1, 0], [2, 3, 1], alpha=0.4, label="band")
+    ax.plot([0, 1, 2], [1, 2, 0.5], label="mid")
+    ax.legend(handles=[ax.lines[0], ax.collections[0]], labels=["mid", "band"])
+    config = convert(fig)
+    attrs = config["attrs"]
+    assert attrs["customBars"] is True
+    assert attrs["fillAlpha"] == 0.4
+    assert attrs["labels"][1:] == ["mid", "band"]
+    assert config["data"][1:] == [
+        [[1.0, 1.0, 1.0], [2.0, 2.0, 2.0], [0.5, 0.5, 0.5]],
+        [[0.0, 2.0, 2.0], [1.0, 3.0, 3.0], [0.0, 1.0, 1.0]],
+    ]
+    assert attrs["series"]["band"]["strokeWidth"] == 0
+    assert attrs["legend"] == "always"
+
+
+def test_area_on_zero_is_filled_line():
+    fig, ax = plt.subplots()
+    ax.fill_between([0, 1, 2], [1, 2, 1], label="area")
+    config = convert(fig)
+    attrs = config["attrs"]
+    assert config["data"][1] == [1.0, 2.0, 1.0]
+    assert attrs["series"]["area"] == {"axis": "y", "strokeWidth": 0, "fillGraph": True}
+    assert attrs["fillAlpha"] == 1.0
+    assert "customBars" not in attrs
+
+
+def test_error_bars_on_line():
+    fig, ax = plt.subplots()
+    ax.errorbar([0, 1, 2], [1, 2, 3], yerr=[0.5, 0.5, 1], label="e")
+    config = convert(fig)
+    assert config["attrs"]["customBars"] is True
+    assert config["data"][1] == [[0.5, 1.0, 1.5], [1.5, 2.0, 2.5], [2.0, 3.0, 4.0]]
+    assert config["attrs"]["series"]["e"]["strokeWidth"] == 2.0
+
+
+def test_spans_and_lines_on_dates():
+    fig, ax = plt.subplots()
+    ax.plot(DAYS, [1, 2, 3], label="a")
+    ax.axvspan(DAYS[0], DAYS[1], color="#808080", alpha=0.5)
+    ax.axvline(DAYS[2], color="#ff0000", linestyle="--")
+    ax.axhline(2.5, color="#000000")
+    config = convert(fig)
+    assert config["shadings"] == [
+        {
+            "from": "2024-01-01T00:00:00.000Z",
+            "to": "2024-01-02T00:00:00.000Z",
+            "color": "rgba(128, 128, 128, 0.5)",
+            "axis": "x",
+        }
+    ]
+    event, limit = config["events"]
+    assert (event["pos"], event["color"], event["strokePattern"], event["axis"]) == (
+        "2024-01-03T00:00:00.000Z",
+        "#ff0000",
+        [7, 3],
+        "x",
+    )
+    assert (limit["pos"], limit["color"], limit["axis"]) == (2.5, "#000000", "y")
+
+
+def test_points_steps_and_bars():
+    fig, ax = plt.subplots()
+    ax.scatter([1, 2, 3], [3, 1, 2], s=36, marker="s", label="pts")
+    ax.step([1, 2, 3], [1, 2, 1.5], where="post", label="st")
+    ax.bar([1, 2, 3], [0.5, 1, 0.7], label="bars")
+    config = convert(fig)
+    series = config["attrs"]["series"]
+    # s=36 pt² is a marker 6 pt wide: radius 3 pt = 4 px.
+    assert series["pts"] == {"axis": "y", "strokeWidth": 0, "drawPoints": True, "pointSize": 4.0}
+    assert config["pointShape"] == {"pts": "square"}
+    assert series["st"]["stepPlot"] is True
+    assert "barSeriesPlotter" in series["bars"]["plotter"].code
+
+
+def test_unsupported_marks_are_problems():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [1, 2, 3], label="a")
+    ax.barh([0, 1], [1, 2])
+    ax.text(0.5, 0.5, "note")
+    client = DygraphClient()
+    problems = write(read_axes(ax), client)
+    assert problems == [
+        "DygraphClient cannot show horizontal bars",
+        "DygraphClient cannot show a text",
+    ]
+    assert client.check() == problems
+    assert client.to_dygraph().to_dict()["attrs"]["labels"][1:] == ["a"]
+
+
+def test_from_matplotlib_warns_or_raises_on_problems():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [1, 2])
+    ax.text(0.5, 0.5, "note")
+    with pytest.warns(UserWarning, match="cannot show a text"):
+        Dygraph.from_matplotlib(fig)
+    with pytest.raises(ValueError, match="cannot show a text"):
+        Dygraph.from_matplotlib(fig, strict=True)
+
+
+def test_from_matplotlib_takes_one_axes_only():
+    fig, (left, right) = plt.subplots(1, 2)
+    left.plot([0, 1], [1, 2], label="l")
+    right.plot([0, 1], [3, 4], label="r")
+    with pytest.raises(ValueError, match="2 charts"):
+        Dygraph.from_matplotlib(fig)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        config = Dygraph.from_matplotlib(right).to_dict()
+    assert config["attrs"]["labels"][1:] == ["r"]
+    assert config["data"][1] == [3.0, 4.0]
+
+
+def test_client_config_is_dygraph_dict():
+    client = DygraphClient().line([0, 1], [1, 2], label="a", color="#123456")
+    built = client.to_dygraph().to_dict()
+    config = client.to_config()
+    assert (config["attrs"], config["data"]) == (built["attrs"], built["data"])
+    assert client.to_data() is None
+
+
+def test_area_below_zero_is_filled_line():
+    fig, ax = plt.subplots()
+    ax.fill_between([0, 1, 2], [-1, -2, -1], label="area")
+    config = convert(fig)
+    assert config["data"][1] == [-1.0, -2.0, -1.0]
+    assert config["attrs"]["series"]["area"]["fillGraph"] is True

@@ -4,6 +4,7 @@ Python port of R dygraphs, with Dash and Shiny adapters.
 ## In progress
 ## Todo
 - Dash and Shiny: honour `fixedtz` in `render_core.js` (tz-aware index); today the labels are in browser-local time, while `to_html()` uses the index time zone (log 2026-12-17)
+- [ ] [chartbridge on PyPI](#chartbridge-on-pypi)
 ## Review
 ## Ideas
 - Flask blueprint that serves `dash_render.js` as `<script src>` (as htmlwidgets does); worth it only when many charts per page make the duplicated callback bodies a payload problem
@@ -37,6 +38,17 @@ done when: `docs/index.md` shows the Shiny decorator path in the mental-model di
 #### Shiny capture
 done when: a `dygraph_strategy()` equivalent for shinycapture exports a dygraphs chart as PNG in a Shiny app
 - Optional phase.
+
+### matplotlib
+`Dygraph.from_matplotlib` through chartbridge (log 2026-12-18).
+
+#### chartbridge on PyPI
+done when: chartbridge is on PyPI, the `[tool.uv.sources]` path source in `pyproject.toml` is gone, and `uv sync --group test` passes in CI (owner)
+- Until then the `matplotlib` extra and the test group need a chartbridge checkout at `../chartbridge`; CI cannot resolve it, so the branch that adds the extra must not be merged or released before.
+- Q: Publish chartbridge to PyPI before the next dygraphs release?
+  - why: `dygraphs[matplotlib]` installs nothing without it, and CI fails while the path source is in `pyproject.toml`
+  - options: done | later | drop
+  - proposed: publish chartbridge 0.1, then pin `chartbridge>=0.1`
 
 ### Docs
 
