@@ -15,7 +15,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   through chartbridge. Lines, steps, points, bars, areas and bands, error
   bars, `axvline`, `axhline`, `axvspan`, `axhspan`, a twin y axis, titles,
   labels and limits carry over; what dygraphs cannot show is left out with
-  a warning, or raises with `strict=True`. Needs the new `matplotlib` extra.
+  a warning, or raises with `strict=True`. Limits that followed the data
+  are left to dygraphs' own autoscaling. Needs the new `matplotlib` extra.
 - `dygraphs.chartbridge.DygraphClient`, the chartbridge client behind it.
 
 ## [0.1.0] - 2026-12-17

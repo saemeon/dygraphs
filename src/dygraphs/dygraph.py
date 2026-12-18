@@ -4127,16 +4127,21 @@ class Dygraph:
 
         from dygraphs.chartbridge import DygraphClient
 
+        unread: tuple[str, ...] = ()
         if hasattr(fig, "get_xlim"):
             chart = read_axes(fig)
         else:
-            charts = read_figure(fig).charts
-            if len(charts) != 1:
-                msg = f"the figure has {len(charts)} charts; pass one Axes"
+            figure = read_figure(fig)
+            if len(figure.charts) != 1:
+                msg = f"the figure has {len(figure.charts)} charts; pass one Axes"
                 raise ValueError(msg)
-            chart = charts[0]
+            chart, unread = figure.charts[0], figure.unread
+        if strict and unread:
+            msg = "not read: " + "; ".join(unread)
+            raise ValueError(msg)
         client = DygraphClient()
         problems = write(chart, client, strict=strict)
+        problems += [f"not read: {what}" for what in unread]
         if problems:
             msg = "parts of the chart are left out: " + "; ".join(problems)
             warnings.warn(msg, stacklevel=2)

@@ -265,3 +265,22 @@ def test_dash_tuple_and_shape_names():
     # 3 pt and 1.5 pt are 4 px and 2 px.
     assert attrs["attrs"]["series"]["a"]["strokePattern"] == [4, 2]
     assert attrs["pointShape"] == {"a": "triangle"}
+
+
+def test_autoscaled_limits_are_left_to_dygraphs():
+    fig, ax = plt.subplots()
+    ax.plot(DAYS, [1, 2, 3], label="a")
+    ax.set_ylim(0, 5)
+    attrs = convert(fig)["attrs"]
+    assert "dateWindow" not in attrs
+    assert attrs["axes"]["y"]["valueRange"] == [0, 5]
+
+
+def test_figure_unread_is_a_problem():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [1, 2], label="a")
+    fig.legend()
+    with pytest.warns(UserWarning, match="not read: figure legend"):
+        Dygraph.from_matplotlib(fig)
+    with pytest.raises(ValueError, match="not read: figure legend"):
+        Dygraph.from_matplotlib(fig, strict=True)

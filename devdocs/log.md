@@ -83,3 +83,6 @@ The owner decided that chartbridge keeps the `Target` protocol and each library 
 
 ## [2026-12-18] done | DygraphClient on chartbridge's chartir 0.2 protocol
 chartbridge 3f1579b changed the protocol: typed marks and groups instead of data plus style keywords, `#rrggbbaa` colours without `alpha`, neutral dash, shape and interpolate names, axes by ID. `DygraphClient` follows it; a method that raises `Unsupported` now checks everything before it keeps anything. `write` no longer fills `client.problems`; `DygraphClient.from_chart` does. 15 client tests pass (two new: a failing mark changes nothing; dash tuples and shape names), 584 in `tests/dygraphs` and `tests/dash`; prek and `mkdocs build --strict` pass; the two probe charts render as before in a browser.
+
+## [2026-12-18] done | DygraphClient leaves autoscaled limits to dygraphs
+chartbridge 938bc7c passes `auto` to `set_xlim` and `set_ylim`. With `auto=True` the client sets no `dateWindow` or `valueRange`, so dygraphs fits the range to the data instead of copying matplotlib's padded range. `Dygraph.from_matplotlib` reports `Figure.unread` as problems. 17 client tests pass (the autoscale test fails when `auto` is ignored), 586 in `tests/dygraphs` and `tests/dash`; prek passes.

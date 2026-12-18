@@ -220,21 +220,35 @@ class DygraphClient(ChartClient):
         self._labels[yaxis] = label
         return self
 
-    def set_xlim(self, left: Any, right: Any, xaxis: str = "x") -> Self:
-        """Set the shown x range, dygraphs' ``dateWindow``."""
+    def set_xlim(
+        self, left: Any, right: Any, xaxis: str = "x", auto: bool = False
+    ) -> Self:
+        """Set the shown x range, dygraphs' ``dateWindow``.
+
+        With `auto`, the range followed the data: dygraphs then fits the range
+        to the data itself, and the ends are not kept.
+        """
         _check_xaxis(xaxis)
         self._check_x([left, right])
         if left > right:
             raise Unsupported("DygraphClient cannot show an inverted x axis")
-        self._window = (left, right)
+        self._window = None if auto else (left, right)
         return self
 
-    def set_ylim(self, bottom: Any, top: Any, yaxis: str = "y") -> Self:
-        """Set the value range of the y axis or the twin axis."""
+    def set_ylim(
+        self, bottom: Any, top: Any, yaxis: str = "y", auto: bool = False
+    ) -> Self:
+        """Set the value range of the y axis or the twin axis.
+
+        With `auto`, the range is left to dygraphs, as in `set_xlim`.
+        """
         _check_yaxis(yaxis)
         if bottom > top:
             raise Unsupported("DygraphClient cannot show an inverted y axis")
-        self._ranges[yaxis] = (bottom, top)
+        if auto:
+            self._ranges.pop(yaxis, None)
+        else:
+            self._ranges[yaxis] = (bottom, top)
         return self
 
     def set_xtimeunit(self, unit: str, xaxis: str = "x") -> Self:

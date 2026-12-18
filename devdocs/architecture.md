@@ -68,6 +68,7 @@ R: `dygraph(data, main, xlab, ylab, periodicity, group, elementId, width, height
 - The client collects series and builds the `Dygraph` through public methods in `to_dygraph()`. The x values of all series form one column; a series has `None` where it has no value.
 - Areas, bands and error bars become custom bars `[low, value, high]`; once one series has them, all series do (a plain series is `[y, y, y]`). An area with one edge on zero is a filled line (`fill_graph`) when no other series needs custom bars. dygraphs has one `fillAlpha` per chart, so fills of different opacity are a problem. dygraphs has one x axis and the y axes `y` and `y2`; marks on other axes are problems.
 - `axvline`/`axhline` become events and limits, `axvspan`/`axhspan` shadings. Only lines and rectangles across the whole plot map.
+- Limits that followed the data (`auto=True` in `set_xlim`/`set_ylim`, chartbridge's `Axis.autoscale`) are left to dygraphs' own autoscaling; limits set in matplotlib carry over. `from_matplotlib` reports `Figure.unread` (e.g. a figure legend) as problems.
 - x limits set `attrs.dateWindow` directly: R sets it only through `dyRangeSelector`, which would add the range selector.
 - chartbridge is the optional `matplotlib` extra, imported inside the functions that need it.
 
