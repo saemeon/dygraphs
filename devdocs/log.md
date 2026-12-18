@@ -101,3 +101,6 @@ Owner decision, relayed by the coordinating session: "dygraphs should really cov
 
 ## [2026-12-18] done | Texts on data points as dygraphs annotations
 `DygraphClient.text` turns a text that sits on a data point of a series (the arrow tip if it has an arrow, else its anchor) into `Dygraph.annotation` on that series, with the text as label and tooltip and a box about 7 px wide a letter. Other texts are problems. Found: chartbridge drops the arrow of `annotate(..., arrowprops={})` with no note; reported to the coordinating session. 2 new tests, both fail on the old client; 599 pass; checked in the browser.
+
+## [2026-12-18] done | Named ticks as dygraphs ticker functions
+`set_xticks`/`set_yticks` become an axis `ticker` function that returns the named ticks in view. The names are HTML-escaped (dygraphs puts tick labels into the page as HTML; `<mid>` vanished in the browser before), then `<`, `>` and `&` are written as JS escapes, because JS code goes into the page unescaped. Date axes refuse named ticks. dygraphs leaves out a tick label that would overflow the right edge. 1 new test, fails on the old client; 600 pass; checked in the browser.

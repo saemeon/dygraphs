@@ -439,3 +439,17 @@ def test_text_off_the_series_is_a_problem():
         "DygraphClient shows only texts on a data point of a series: 'between'",
         "DygraphClient shows only texts on a data point",
     ]
+
+
+def test_named_ticks_become_ticker_functions():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [1, 2, 3], label="a")
+    ax.set_xticks([0, 2], ["low", "</script>high"])
+    ax.set_yticks([1, 3], ["one", "three"])
+    attrs = convert(fig)["attrs"]
+    x_ticker = attrs["axes"]["x"]["ticker"].code
+    assert '{"v": 0.0, "label": "low"}' in x_ticker
+    # HTML-escaped for dygraphs, then the & escaped for the <script> block.
+    assert "\\u0026lt;/script\\u0026gt;high" in x_ticker
+    assert "</script>" not in x_ticker
+    assert '{"v": 3.0, "label": "three"}' in attrs["axes"]["y"]["ticker"].code

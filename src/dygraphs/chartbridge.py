@@ -13,6 +13,8 @@ from chartbridge import ir
 from chartbridge.client import ChartClient, Unsupported
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from typing_extensions import Self
 
     from dygraphs.dygraph import Dygraph
@@ -88,6 +90,7 @@ class DygraphClient(ChartClient):
         self._fill_alpha: float | None = None
         self._dates: bool | None = None
         self._logscale: set[str] = set()
+        self._tickers: dict[str, str] = {}
 
     # marks ------------------------------------------------------------------------
 
@@ -401,6 +404,24 @@ class DygraphClient(ChartClient):
         self._logscale.add(yaxis)
         return self
 
+    def set_xticks(
+        self, ticks: Sequence[float], labels: Sequence[str], xaxis: str = "x"
+    ) -> Self:
+        """Show names at fixed x ticks, through a dygraphs ticker function."""
+        _check_xaxis(xaxis)
+        if self._dates:
+            raise Unsupported("DygraphClient cannot name ticks on a date axis")
+        self._tickers["x"] = _ticker(ticks, labels)
+        return self
+
+    def set_yticks(
+        self, ticks: Sequence[float], labels: Sequence[str], yaxis: str = "y"
+    ) -> Self:
+        """Show names at fixed ticks of a y axis, through a dygraphs ticker function."""
+        _check_yaxis(yaxis)
+        self._tickers[yaxis] = _ticker(ticks, labels)
+        return self
+
     def set_xtimeunit(self, unit: str, xaxis: str = "x") -> Self:
         """Set the periodicity of the date axis."""
         _check_xaxis(xaxis)
@@ -480,6 +501,8 @@ class DygraphClient(ChartClient):
         for axis in ("x", "y", "y2"):
             if axis in self._logscale:
                 dg.axis(axis, logscale=True)
+            if axis in self._tickers:
+                dg.axis(axis, ticker=self._tickers[axis])
         if "y2" in self._labels:
             dg.axis("y2", label=self._labels["y2"])
         has_bars = any(s["kind"] in ("bar", "dodge", "stack-bar") for s in series)
@@ -628,6 +651,30 @@ class DygraphClient(ChartClient):
         for slot, part in zip(slots, stacked, strict=True):
             ordered[slot] = part
         return ordered
+
+
+def _ticker(ticks: Sequence[float], labels: Sequence[str]) -> str:
+    """Return a dygraphs ticker function that names the given ticks in view."""
+    import html
+    import json
+
+    if len(ticks) != len(labels):
+        raise Unsupported("DygraphClient needs one name per tick")
+    pairs = json.dumps(
+        # dygraphs puts a tick label into the page as HTML.
+        [
+            {"v": float(v), "label": html.escape(str(t))}
+            for v, t in zip(ticks, labels, strict=True)
+        ]
+    )
+    # JS code goes into the page as it is: a name must not close the <script>.
+    for char, escape in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026")):
+        pairs = pairs.replace(char, escape)
+    return (
+        "function(min, max, pixels, opts, dygraph, vals) {"
+        f" return {pairs}.filter(function(t) {{ return t.v >= min && t.v <= max; }});"
+        " }"
+    )
 
 
 def _check_bar(mark: ir.Bar) -> None:
