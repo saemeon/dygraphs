@@ -79,6 +79,7 @@ R: `dygraph(data, main, xlab, ylab, periodicity, group, elementId, width, height
 - Limits that followed the data (`auto=True` in `set_xlim`/`set_ylim`, chartbridge's `Axis.autoscale`) are left to dygraphs' own autoscaling; limits set in matplotlib carry over. `from_matplotlib` reports `Figure.unread` (e.g. a figure legend) as problems.
 - x limits set `attrs.dateWindow` directly: R sets it only through `dyRangeSelector`, which would add the range selector.
 - chartbridge is the optional `matplotlib` extra, imported inside the functions that need it.
+- What the client still refuses or ignores, with effort: `devdocs/matplotlib-coverage.md`. The reverse direction (a `Dygraph` read into chartir): `devdocs/dygraphs-to-chartir.md`.
 
 ## Dash adapter
 The adapter (`src/dygraphs/dash/`) follows the R htmlwidgets model. Every mechanism is documented in dash-wrap's README or in Dash's docs; nothing is hidden.

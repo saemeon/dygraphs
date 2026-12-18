@@ -116,3 +116,9 @@ Points with an alpha below 1 take an `rgba(...)` colour, as lines already did. A
 
 ## [2026-12-18] done | Stems with dygraphs' stem plotter
 `DygraphClient.stem` takes chartir's `stem` group (a `Point` for the heads, a `Rule` per stem, the base `Rule`) to `Dygraph.stem_series`. Stems must start at zero, as the vendored stem plotter draws from zero; other stems are problems. The base line is a limit at zero across the whole plot, where matplotlib draws it over the data range only. Charts with stems keep matplotlib's x and y ranges, so heads at the ends are not cut. 2 new tests, both fail on the old client; checked in the browser.
+
+## [2026-12-18] finding | Coverage audit of DygraphClient
+`devdocs/matplotlib-coverage.md` lists each Target method and chartir field that dygraphs could show but the client refuses or ignores, with effort. Cheap ones are built (category x axes, see-through points, stepped areas, stems); two silent wrong outputs are now problems. Most of the rest needs small JS callbacks (partial rules and rectangles, free text, per-point sizes and colours, hollow markers, date formats). Protocol gap: `Target` does not pass `Axis.categories`.
+
+## [2026-12-18] finding | Reading a Dygraph into chartir
+`devdocs/dygraphs-to-chartir.md` lists the dygraphs options chartir cannot express, in three groups: static look chartir lacks (grid and axis style, SI suffixes, candlesticks, stroke borders, hidden series), interactive features (zoom, range selector, roller, highlight, sync, callbacks), and dygraphs-only features (custom plotters, plugins, data handlers, CSS and JS). A reader would keep the series and the static state now; a `meta["dygraphs"]` extension field would allow a lossless round trip, but needs a chartbridge decision.
