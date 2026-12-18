@@ -104,3 +104,6 @@ Owner decision, relayed by the coordinating session: "dygraphs should really cov
 
 ## [2026-12-18] done | Named ticks as dygraphs ticker functions
 `set_xticks`/`set_yticks` become an axis `ticker` function that returns the named ticks in view. The names are HTML-escaped (dygraphs puts tick labels into the page as HTML; `<mid>` vanished in the browser before), then `<`, `>` and `&` are written as JS escapes, because JS code goes into the page unescaped. Date axes refuse named ticks. dygraphs leaves out a tick label that would overflow the right edge. 1 new test, fails on the old client; 600 pass; checked in the browser.
+
+## [2026-12-18] done | Tick formats from Python format strings
+`set_xformat`/`set_yformat` become `axisLabelFormatter` and `valueFormatter` functions on the axis. A small JS port of Python's format spec handles the types f, e, g, % and the empty type (approximated as g), grouping with `,` or `_`, the `+` sign, prefix and suffix, `factor` (labels show value * factor) and `auto` (decimals follow the view: `max(0, ceil(-log10(span/5)))`). Ties round to even, as in Python. Date axes refuse formats. A node test compares the JS output with Python's `format` on 8 templates and 9 values each; it skips without node. 11 new tests, all fail on the old client (set_yformat raised); 611 pass; checked in the browser (`%` and `km` ticks).

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import re
 from typing import TYPE_CHECKING, Any
 
 from chartbridge import ir
@@ -91,6 +92,7 @@ class DygraphClient(ChartClient):
         self._dates: bool | None = None
         self._logscale: set[str] = set()
         self._tickers: dict[str, str] = {}
+        self._formatters: dict[str, str] = {}
 
     # marks ------------------------------------------------------------------------
 
@@ -404,6 +406,41 @@ class DygraphClient(ChartClient):
         self._logscale.add(yaxis)
         return self
 
+    def set_xformat(
+        self,
+        template: str,
+        xaxis: str = "x",
+        *,
+        factor: float = 1.0,
+        auto: bool = False,
+    ) -> Self:
+        """Format the x tick labels and hover values; see `set_yformat`."""
+        _check_xaxis(xaxis)
+        if self._dates:
+            raise Unsupported("DygraphClient cannot format the labels of a date axis")
+        self._formatters["x"] = _formatter(template, factor, auto, "x")
+        return self
+
+    def set_yformat(
+        self,
+        template: str,
+        yaxis: str = "y",
+        *,
+        factor: float = 1.0,
+        auto: bool = False,
+    ) -> Self:
+        """Format the tick labels and hover values of a y axis.
+
+        The Python format string becomes one JS function, used as dygraphs'
+        ``axisLabelFormatter`` and ``valueFormatter``. It knows the format
+        types f, %, e, d and g (or none), a sign, and "," or "_" grouping.
+        With `factor`, it shows the value times the factor; with `auto`, the
+        decimals follow the shown range, as matplotlib's do.
+        """
+        _check_yaxis(yaxis)
+        self._formatters[yaxis] = _formatter(template, factor, auto, yaxis)
+        return self
+
     def set_xticks(
         self, ticks: Sequence[float], labels: Sequence[str], xaxis: str = "x"
     ) -> Self:
@@ -503,6 +540,9 @@ class DygraphClient(ChartClient):
                 dg.axis(axis, logscale=True)
             if axis in self._tickers:
                 dg.axis(axis, ticker=self._tickers[axis])
+            if axis in self._formatters:
+                code = self._formatters[axis]
+                dg.axis(axis, axis_label_formatter=code, value_formatter=code)
         if "y2" in self._labels:
             dg.axis("y2", label=self._labels["y2"])
         has_bars = any(s["kind"] in ("bar", "dodge", "stack-bar") for s in series)
@@ -656,25 +696,119 @@ class DygraphClient(ChartClient):
 def _ticker(ticks: Sequence[float], labels: Sequence[str]) -> str:
     """Return a dygraphs ticker function that names the given ticks in view."""
     import html
-    import json
 
     if len(ticks) != len(labels):
         raise Unsupported("DygraphClient needs one name per tick")
-    pairs = json.dumps(
-        # dygraphs puts a tick label into the page as HTML.
+    # dygraphs puts a tick label into the page as HTML.
+    pairs = _js(
         [
             {"v": float(v), "label": html.escape(str(t))}
             for v, t in zip(ticks, labels, strict=True)
         ]
     )
-    # JS code goes into the page as it is: a name must not close the <script>.
-    for char, escape in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026")):
-        pairs = pairs.replace(char, escape)
     return (
         "function(min, max, pixels, opts, dygraph, vals) {"
         f" return {pairs}.filter(function(t) {{ return t.v >= min && t.v <= max; }});"
         " }"
     )
+
+
+def _js(value: Any) -> str:
+    """Return a JS literal of a JSON value that is safe inside a <script> block.
+
+    JS code goes into the page as it is, so `<`, `>` and `&` are written as
+    escapes, which mean the same in a JS string.
+    """
+    import json
+
+    literal = json.dumps(value)
+    for char, escape in (("<", "\\u003c"), (">", "\\u003e"), ("&", "\\u0026")):
+        literal = literal.replace(char, escape)
+    return literal
+
+
+#: A Python format string with one field x: prefix, spec, suffix.
+TEMPLATE = re.compile(
+    r"((?:[^{}]|\{\{|\}\})*)\{x(?::([^{}]*))?\}((?:[^{}]|\{\{|\}\})*)"
+)
+#: The parts of a format spec that the JS formatter knows: sign, grouping,
+#: precision, type.
+SPEC = re.compile(r"([+\- ]?)([,_]?)(?:\.(\d+))?([fFeEdg%]?)")
+#: The JS formatter: x is the shown value, DECIMALS its precision.
+FORMATTER = """function(v, a, b, g) {
+  var x = v * __FACTOR__, d = __DECIMALS__, type = __TYPE__;
+  if (__AUTO__ && g) {
+    var r = __AXIS__ === "x" ? g.xAxisRange() : g.yAxisRange(__AXIS__ === "y2" ? 1 : 0);
+    var span = Math.abs(r[1] - r[0]) * __FACTOR__ * (type === "%" ? 100 : 1);
+    d = span > 0 ? Math.max(0, Math.ceil(-Math.log10(span / 5))) : d;
+  }
+  // Python rounds an exact tie to even, JS's toFixed away from zero.
+  function fixed(y, n) {
+    var m = Math.abs(y) * Math.pow(10, n), t = Math.abs(y).toFixed(n);
+    if (Number.isInteger(2 * m) && !Number.isInteger(m)) {
+      var lo = Math.floor(m);
+      t = ((lo % 2 === 0 ? lo : lo + 1) / Math.pow(10, n)).toFixed(n);
+    }
+    return (y < 0 || Object.is(y, -0) ? "-" : "") + t;
+  }
+  function exponent(t) { return t.replace(/e([+-])(\\d)$/, "e$1" + "0" + "$2"); }
+  var s;
+  if (type === "%") { s = fixed(x * 100, d); }
+  else if (type === "e") { s = exponent(x.toExponential(d)); }
+  else if (type === "d") { s = Math.trunc(x).toFixed(0); }
+  else if (type === "g") {
+    var p = Math.max(d, 1);
+    if (x === 0) { s = "0"; }
+    else {
+      var e = Number(x.toExponential(p - 1).split("e")[1]);
+      if (e < -4 || e >= p) {
+        var parts = x.toExponential(p - 1).split("e");
+        s = exponent(parts[0].replace(/\\.?0+$/, "") + "e" + parts[1]);
+      } else {
+        s = fixed(x, p - 1 - e);
+        if (s.indexOf(".") >= 0) { s = s.replace(/\\.?0+$/, ""); }
+      }
+    }
+  }
+  else { s = fixed(x, d); }
+  if (__GROUP__) {
+    var neg = s.charAt(0) === "-", body = neg ? s.slice(1) : s;
+    var pieces = body.split(".");
+    pieces[0] = pieces[0].replace(/\\B(?=(\\d{3})+(?!\\d))/g, __GROUP__);
+    s = (neg ? "-" : "") + pieces.join(".");
+  }
+  if (__SIGN__ && x >= 0) { s = __SIGN__ + s; }
+  return __PREFIX__ + s + (type === "%" ? "%" : "") + __SUFFIX__;
+}"""
+
+
+def _formatter(template: str, factor: float, auto: bool, axis: str) -> str:
+    """Return a JS function that formats a value as the Python template does."""
+    import html
+
+    match = TEMPLATE.fullmatch(template)
+    spec = SPEC.fullmatch(match.group(2) or "") if match else None
+    if match is None or spec is None:
+        raise Unsupported(f"DygraphClient cannot show tick labels like {template!r}")
+    prefix, _, suffix = match.groups()
+    sign, group, precision, kind = spec.groups()
+    kind = {"F": "f", "E": "e", "": "g"}.get(kind, kind)
+    default = 6 if kind in ("f", "e", "%", "g") else 0
+    values = {
+        "FACTOR": repr(float(factor)),
+        "DECIMALS": str(int(precision) if precision else default),
+        "TYPE": _js(kind),
+        "AUTO": "true" if auto else "false",
+        "AXIS": _js(axis),
+        "GROUP": _js(group),
+        "SIGN": _js(sign.strip() if sign != "-" else ""),
+        # dygraphs puts labels into the page as HTML.
+        "PREFIX": _js(html.escape(prefix.replace("{{", "{").replace("}}", "}"))),
+        "SUFFIX": _js(html.escape(suffix.replace("{{", "{").replace("}}", "}"))),
+    }
+    # One pass, so that no text put in is read as a placeholder again.
+    code = re.sub(r"__([A-Z]+)__", lambda m: values[m.group(1)], FORMATTER)
+    return code
 
 
 def _check_bar(mark: ir.Bar) -> None:

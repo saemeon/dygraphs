@@ -453,3 +453,77 @@ def test_named_ticks_become_ticker_functions():
     assert "\\u0026lt;/script\\u0026gt;high" in x_ticker
     assert "</script>" not in x_ticker
     assert '{"v": 3.0, "label": "three"}' in attrs["axes"]["y"]["ticker"].code
+
+
+def _run_js(code, values, *, axis_range=None):
+    """Return what the JS function gives for each value, run in node."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("needs node to run the generated JS")
+    graph = "null"
+    if axis_range is not None:
+        graph = f"{{xAxisRange: () => {axis_range}, yAxisRange: () => {axis_range}}}"
+    script = (
+        f"const f = {code};\n"
+        f"console.log(JSON.stringify({json.dumps(values)}.map(v => f(v, null, null, {graph}))));"
+    )
+    out = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, check=True
+    )
+    return json.loads(out.stdout)
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "{x:,.2f}",
+        "{x:.0%}",
+        "{x:.1f}%",
+        "{x:d}",
+        "{x:.2e}",
+        "{x:+.1f}",
+        "{x:_.0f}",
+        "$ {x:.3g} M",
+    ],
+)
+def test_tick_format_matches_python(template):
+    from dygraphs.chartbridge import _formatter
+
+    values = [0.0, 0.5, 2.5, 0.125, -0.4, -1234.567, 98765.4321, 0.012345, 1e-07]
+    expected = [
+        template.format(x=v) if "d}" not in template else template.format(x=int(v))
+        for v in values
+    ]
+    assert _run_js(_formatter(template, 1.0, False, "y"), values) == expected
+
+
+def test_tick_format_with_factor_and_auto_decimals():
+    from dygraphs.chartbridge import _formatter
+
+    # Fractions shown as percent numbers: the value times 100, "{x:.0f}".
+    assert _run_js(_formatter("{x:.0f}", 100.0, False, "y"), [0.25]) == ["25"]
+    # auto: a view 0.05 wide in percent points (5 % wide) / 5 → 1 decimal... in %:
+    # span = 0.05 * 100 = 5, 5 / 5 = 1, so 0 decimals; a view 0.005 wide → 1 decimal.
+    code = _formatter("{x:.0%}", 1.0, True, "y")
+    assert _run_js(code, [0.123], axis_range="[0, 0.05]") == ["12%"]
+    assert _run_js(code, [0.123], axis_range="[0, 0.005]") == ["12.3%"]
+
+
+def test_tick_formats_reach_the_axes():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1], [0.1, 0.2], label="a")
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(xmax=1, decimals=1))
+    attrs = convert(fig)["attrs"]
+    y = attrs["axes"]["y"]
+    assert y["axisLabelFormatter"].code == y["valueFormatter"].code
+    assert _run_js(y["valueFormatter"].code, [0.123]) == ["12.3%"]
+
+
+def test_unknown_tick_format_is_a_problem():
+    client = DygraphClient()
+    with pytest.raises(Unsupported, match="tick labels like"):
+        client.set_yformat("{x:>10.2f}")
