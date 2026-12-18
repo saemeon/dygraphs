@@ -89,3 +89,6 @@ chartbridge 938bc7c passes `auto` to `set_xlim` and `set_ylim`. With `auto=True`
 
 ## [2026-12-18] done | DygraphClient on chartbridge 2f28d52: dodge, errorevery, patterns
 chartbridge now gives the parts of a `dodge` group the shared x. Without a `dodge` method the client drew the parts as plain bar series on the same x, which overlap; `DygraphClient.dodge` now draws them with `multi_column_group`. Error bars with `errorevery` were matched to the line by position and misaligned; they now go by x. Fill patterns and per-bar colours are problems; hollow markers are drawn filled. Charts with bars keep matplotlib's x range even when it was autoscaled, because dygraphs' own fit cuts the first and last bar in half (seen in the browser). 21 client tests pass (dodge and errorevery tests fail on the old client), 590 in `tests/dygraphs` and `tests/dash`; prek passes.
+
+## [2026-12-18] done | Client checked on chartbridge 0c9ffcd
+chartbridge now reports a dodge group that a target draws as overlapping parts. A test pins that dodged bars with error bars raise with `strict=True`. 22 client tests pass, 591 in `tests/dygraphs` and `tests/dash`; prek passes. The client needs no code change for 0c9ffcd.

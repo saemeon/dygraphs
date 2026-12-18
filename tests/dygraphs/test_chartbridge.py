@@ -329,3 +329,11 @@ def test_bars_keep_the_autoscaled_x_range():
     attrs = convert(fig)["attrs"]
     assert attrs["dateWindow"] == [left, right]
     assert left < -0.4  # half a bar width beyond the first bar centre
+
+
+def test_dodged_bars_with_error_bars_are_a_problem():
+    fig, ax = plt.subplots()
+    ax.bar([-0.2, 0.8], [1, 2], width=0.4, yerr=0.1, label="a")
+    ax.bar([0.2, 1.2], [3, 4], width=0.4, yerr=0.1, label="b")
+    with pytest.raises(ValueError, match="on top of each other"):
+        Dygraph.from_matplotlib(fig, strict=True)
