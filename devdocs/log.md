@@ -122,3 +122,6 @@ Points with an alpha below 1 take an `rgba(...)` colour, as lines already did. A
 
 ## [2026-12-18] finding | Reading a Dygraph into chartir
 `devdocs/dygraphs-to-chartir.md` lists the dygraphs options chartir cannot express, in three groups: static look chartir lacks (grid and axis style, SI suffixes, candlesticks, stroke borders, hidden series), interactive features (zoom, range selector, roller, highlight, sync, callbacks), and dygraphs-only features (custom plotters, plugins, data handlers, CSS and JS). A reader would keep the series and the static state now; a `meta["dygraphs"]` extension field would allow a lossless round trip, but needs a chartbridge decision.
+
+## [2026-12-18] decision | Reader of a Dygraph into chartir is an idea, not planned
+The owner likes the idea: a dashboard chart exports to a static PDF through matplotlib or to other chartbridge clients. Not built now; ROADMAP Ideas. `devdocs/dygraphs-to-chartir.md` is now its design note: for each dygraphs option, the chartir field it maps to, or "unread" with its group (a static look chartir lacks, b interactive, c dygraphs-only). Unread options go to `Chart.unread`, so `write` reports them as problems.

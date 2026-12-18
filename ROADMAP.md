@@ -4,7 +4,7 @@ Python port of R dygraphs, with Dash and Shiny adapters.
 ## In progress
 ## Todo
 - Dash and Shiny: honour `fixedtz` in `render_core.js` (tz-aware index); today the labels are in browser-local time, while `to_html()` uses the index time zone (log 2026-12-17)
-- [ ] [chartbridge on PyPI](#chartbridge-on-pypi)
+- [ ] [chartbridge on PyPI](#chartbridge-on-pypi) (owner)
 ## Review
 ## Ideas
 - Flask blueprint that serves `dash_render.js` as `<script src>` (as htmlwidgets does); worth it only when many charts per page make the duplicated callback bodies a payload problem
@@ -12,6 +12,7 @@ Python port of R dygraphs, with Dash and Shiny adapters.
 - Selenium capture tests (DPR, edge probes); the static checks already cover these regressions
 - Group sync stress tests (multi-chart zoom); add when a regression happens
 - Opts store for cheap cosmetic updates; revisit on performance walls (sketch in `devdocs/architecture.md`)
+- Reader: a Dygraph into chartir, so a dashboard chart exports to a static PDF through matplotlib or to other chartbridge clients; interactive options are reported as unread (owner likes the idea, 2026-12-18). Design note: `devdocs/dygraphs-to-chartir.md`
 
 ## Topics
 
