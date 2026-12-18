@@ -9,6 +9,7 @@ import datetime
 import math
 from typing import TYPE_CHECKING, Any
 
+from chartbridge import ir
 from chartbridge.client import ChartClient, Unsupported
 
 if TYPE_CHECKING:
@@ -20,21 +21,27 @@ if TYPE_CHECKING:
 
 __all__ = ["DygraphClient"]
 
-#: matplotlib line style -> dygraphs stroke pattern.
-PATTERNS = {"-": "solid", "--": "dashed", ":": "dotted", "-.": "dotdash"}
-#: matplotlib marker -> dygraphs point shape.
+#: chartir dash name -> dygraphs stroke pattern.
+PATTERNS = {
+    "solid": "solid",
+    "dashed": "dashed",
+    "dotted": "dotted",
+    "dashdot": "dotdash",
+}
+#: chartir shape (Vega-Lite, else Plotly names) -> dygraphs point shape.
 SHAPES = {
-    "o": "dot",
-    ".": "dot",
-    "s": "square",
-    "D": "diamond",
-    "d": "diamond",
-    "^": "triangle",
-    "p": "pentagon",
-    "h": "hexagon",
-    "*": "star",
-    "+": "plus",
+    "circle": "dot",
+    "square": "square",
+    "diamond": "diamond",
+    "diamond-tall": "diamond",
+    "triangle-up": "triangle",
+    "cross": "plus",
+    "cross-thin": "plus",
     "x": "ex",
+    "x-thin": "ex",
+    "pentagon": "pentagon",
+    "hexagon": "hexagon",
+    "star": "star",
 }
 #: `ir.Axis.time_unit` -> dygraphs periodicity.
 PERIODICITIES = {
@@ -54,12 +61,13 @@ class DygraphClient(ChartClient):
     dygraphs draws series on one shared x column. The client puts the x values
     of all series together; a series has no value (null) at the x values of the
     others. Areas, bands and error bars become dygraphs custom bars
-    ``[low, value, high]``: the value of an area is its top edge. As soon as one
-    series has custom bars, all series get them, as dygraphs requires.
+    ``[low, value, high]``: the value of an area is its edge away from zero. As
+    soon as one series has custom bars, all series get them, as dygraphs
+    requires. dygraphs has one x axis and the y axes "y" and "y2".
 
     `to_dygraph()` returns the chart. `to_config()` is its `Dygraph.to_dict()`,
     with the changes from `update_config`; the data is inside the config, so
-    `to_data()` is None.
+    `to_data()` is None. A method that raises `Unsupported` changes nothing.
     """
 
     def __init__(self) -> None:
@@ -78,134 +86,119 @@ class DygraphClient(ChartClient):
 
     # marks ------------------------------------------------------------------------
 
-    def line(self, x: Any, y: Any, **style: Any) -> Self:
-        """Add a series drawn as a line; see `Target.line`."""
-        options: dict[str, Any] = {}
-        linestyle = style.get("linestyle", "-")
-        if linestyle in ("None", "", " "):
-            options["stroke_width"] = 0
-        elif linestyle in PATTERNS:
-            options["stroke_width"] = _px(style.get("linewidth", 1.5))
-            if linestyle != "-":
-                options["stroke_pattern"] = PATTERNS[linestyle]
-        else:
-            raise Unsupported(f"DygraphClient cannot show line style {linestyle!r}")
-        step = style.get("step")
-        if step not in (None, "post"):
-            raise Unsupported(f"DygraphClient cannot show steps {step!r}")
-        if step == "post":
-            options["step_plot"] = True
-        marker = style.get("marker")
-        if marker is not None:
-            options.update(_marker(marker, None))
-        self._add("line", x, list(y), style, options)
+    def line(self, mark: ir.Line) -> Self:
+        """Add a series drawn as a line, with markers if it has a shape."""
+        options = self._line_options(mark)
+        self._add("line", mark, list(mark.y), options)
         return self
 
-    def point(self, x: Any, y: Any, **style: Any) -> Self:
-        """Add a series drawn as points only; see `Target.point`."""
-        if style.get("sizes") or style.get("colors"):
+    def point(self, mark: ir.Point) -> Self:
+        """Add a series drawn as markers only."""
+        if mark.sizes or mark.colors:
             raise Unsupported("DygraphClient cannot show points of different sizes")
-        if style.get("alpha") not in (None, 1.0):
+        if _alpha(mark.color) < 1:
             raise Unsupported("DygraphClient cannot show see-through points")
-        options = {"stroke_width": 0, **_marker(style.get("marker", "o"), style)}
-        self._add("point", x, list(y), style, options)
+        options = {"stroke_width": 0, **_marker(mark.shape, mark.size)}
+        self._add("point", mark, list(mark.y), options)
         return self
 
-    def area(self, x: Any, height: Any, **style: Any) -> Self:
+    def area(self, mark: ir.Area) -> Self:
         """Add a filled area between its two edges.
 
         An area with one edge on zero is a filled line (`fill_graph`) through
         the other edge, if no series has custom bars. Otherwise the area is a
         band ``[low, high, high]`` with no line.
         """
-        if style.get("step") is not None:
+        if mark.interpolate != "linear":
             raise Unsupported("DygraphClient cannot show a stepped area")
-        bottom = list(style.get("bottom") or [0.0] * len(height))
-        top = [b + h for b, h in zip(bottom, height, strict=True)]
-        low = [min(pair) for pair in zip(bottom, top, strict=True)]
-        high = [max(pair) for pair in zip(bottom, top, strict=True)]
-        self._set_fill_alpha(style.get("alpha"))
-        edge = style.get("edgecolor")
-        width = _px(style.get("linewidth", 1.0)) if edge else 0
-        options = {"stroke_width": width}
+        alpha = _alpha(mark.color)
+        if self._fill_alpha not in (None, alpha):
+            raise Unsupported("DygraphClient cannot show fills of different opacity")
+        top = [b + h for b, h in zip(mark.bottom, mark.height, strict=True)]
+        low = [min(pair) for pair in zip(mark.bottom, top, strict=True)]
+        high = [max(pair) for pair in zip(mark.bottom, top, strict=True)]
+        width = _px(mark.linewidth) if mark.edgecolor else 0
         # The value is the edge away from zero: the low one for an area below zero.
         value = low if not any(high) else high
-        self._add("area", x, value, style, options, low=low, high=high)
+        self._add("area", mark, value, {"stroke_width": width}, low=low, high=high)
         self._series[-1]["on_zero"] = not any(low) or not any(high)
+        self._fill_alpha = alpha
         return self
 
-    def bar(self, x: Any, height: Any, **style: Any) -> Self:
+    def bar(self, mark: ir.Bar) -> Self:
         """Add a series drawn with the bar plotter (`Dygraph.bar_series`)."""
-        if style.get("orient", "vertical") != "vertical":
+        if mark.orient != "vertical":
             raise Unsupported("DygraphClient cannot show horizontal bars")
-        if any(b != 0 for b in style.get("bottom") or ()):
+        if any(b != 0 for b in mark.bottom):
             raise Unsupported("DygraphClient cannot show bars that start off zero")
-        self._add("bar", x, list(height), style, {})
+        self._add("bar", mark, list(mark.height), {})
         return self
 
-    def errorbar(self, x: Any, y: Any, **style: Any) -> Self:
+    def errorbar(self, mark: ir.ErrorBar) -> Self:
         """Add error bars without a mark, as a band with no line."""
-        low, high = _yerrors(style)
+        low, high = _yerrors(mark)
         middle = [(lo + hi) / 2 for lo, hi in zip(low, high, strict=True)]
-        options = {"stroke_width": 0}
-        self._add("errorbar", x, middle, style, options, low=low, high=high)
+        self._add("errorbar", mark, middle, {"stroke_width": 0}, low=low, high=high)
         return self
 
-    def with_errors(self, parts: list[tuple[str, Any]]) -> Self:
+    def with_errors(self, group: ir.Group) -> Self:
         """Add a line or points with their error bars as custom bars."""
-        (host, call), (_, errors) = parts
-        if host not in ("line", "point"):
-            raise Unsupported(f"DygraphClient cannot attach error bars to a {host}")
+        host, errors = group.marks
+        if not isinstance(host, ir.Line | ir.Point) or not isinstance(
+            errors, ir.ErrorBar
+        ):
+            raise Unsupported("DygraphClient attaches error bars to a line or points")
         low, high = _yerrors(errors)
-        getattr(self, host)(**call)
+        self.line(host) if isinstance(host, ir.Line) else self.point(host)
         self._series[-1].update(low=low, high=high)
         return self
 
-    def rule(self, x: Any, x2: Any, y: Any, y2: Any, **style: Any) -> Self:
+    def rule(self, mark: ir.Rule) -> Self:
         """Add a vertical line across the plot as an event, a horizontal one as a limit."""
-        xref, yref = style.get("xref", "data"), style.get("yref", "data")
-        across_y = yref == "axes" and (y, y2) == (0, 1)
-        across_x = xref == "axes" and (x, x2) == (0, 1)
+        _check_axes(mark)
+        across_y = mark.yref == "axes" and (mark.y, mark.y2) == (0, 1)
+        across_x = mark.xref == "axes" and (mark.x, mark.x2) == (0, 1)
         line = {
-            "label": style.get("label"),
-            "color": _css(style.get("color", "#000000"), style.get("alpha")),
-            "stroke_pattern": PATTERNS.get(style.get("linestyle", "-"), "solid"),
+            "label": mark.label,
+            "color": _css(mark.color),
+            "stroke_pattern": _pattern(mark.dash or "solid"),
         }
-        if xref == "data" and x == x2 and across_y:
-            self._check_x([x])
-            self._events.append({"x": x, **line})
-        elif yref == "data" and y == y2 and across_x:
-            if style.get("yaxis", "y") != "y":
+        if mark.xref == "data" and mark.x == mark.x2 and across_y:
+            self._check_x([mark.x])
+            self._events.append({"x": mark.x, **line})
+        elif mark.yref == "data" and mark.y == mark.y2 and across_x:
+            if mark.yaxis != "y":
                 raise Unsupported("DygraphClient cannot show a limit on the y2 axis")
-            self._limits.append({"value": y, **line})
+            self._limits.append({"value": mark.y, **line})
         else:
             raise Unsupported(
                 "DygraphClient shows only lines across the whole plot (axvline, axhline)"
             )
         return self
 
-    def rect(self, x: Any, x2: Any, y: Any, y2: Any, **style: Any) -> Self:
+    def rect(self, mark: ir.Rect) -> Self:
         """Add a band across the plot (axvspan, axhspan) as a shading."""
-        color = style.get("color")
-        if color is None:
+        _check_axes(mark)
+        if mark.color is None:
             raise Unsupported("DygraphClient cannot show a rectangle without fill")
-        edge = style.get("edgecolor")
-        if edge is not None and edge[:7] != color:
+        if mark.edgecolor is not None and mark.edgecolor[:7] != mark.color[:7]:
             raise Unsupported("DygraphClient cannot show the edge of a shading")
-        xref, yref = style.get("xref", "data"), style.get("yref", "data")
-        fill = _css(color, style.get("alpha"))
-        if xref == "data" and yref == "axes" and (y, y2) == (0, 1):
-            self._check_x([x, x2])
-            self._shadings.append({"from_": x, "to": x2, "color": fill, "axis": "x"})
-        elif yref == "data" and xref == "axes" and (x, x2) == (0, 1):
-            if style.get("yaxis", "y") != "y":
+        fill = _css(mark.color)
+        if mark.xref == "data" and mark.yref == "axes" and (mark.y, mark.y2) == (0, 1):
+            self._check_x([mark.x, mark.x2])
+            shading = {"from_": mark.x, "to": mark.x2, "color": fill, "axis": "x"}
+        elif (
+            mark.yref == "data" and mark.xref == "axes" and (mark.x, mark.x2) == (0, 1)
+        ):
+            if mark.yaxis != "y":
                 raise Unsupported("DygraphClient cannot shade on the y2 axis")
-            self._shadings.append({"from_": y, "to": y2, "color": fill, "axis": "y"})
+            shading = {"from_": mark.y, "to": mark.y2, "color": fill, "axis": "y"}
         else:
             raise Unsupported(
                 "DygraphClient shows only rectangles across the whole plot "
                 "(axvspan, axhspan)"
             )
+        self._shadings.append(shading)
         return self
 
     # axes and texts ---------------------------------------------------------------
@@ -215,18 +208,21 @@ class DygraphClient(ChartClient):
         self._labels["title"] = title
         return self
 
-    def set_xlabel(self, label: str) -> Self:
+    def set_xlabel(self, label: str, xaxis: str = "x") -> Self:
         """Set the x-axis label."""
+        _check_xaxis(xaxis)
         self._labels["x"] = label
         return self
 
     def set_ylabel(self, label: str, yaxis: str = "y") -> Self:
         """Set the label of the y axis or, with ``yaxis="y2"``, of the twin axis."""
+        _check_yaxis(yaxis)
         self._labels[yaxis] = label
         return self
 
-    def set_xlim(self, left: Any, right: Any) -> Self:
+    def set_xlim(self, left: Any, right: Any, xaxis: str = "x") -> Self:
         """Set the shown x range, dygraphs' ``dateWindow``."""
+        _check_xaxis(xaxis)
         self._check_x([left, right])
         if left > right:
             raise Unsupported("DygraphClient cannot show an inverted x axis")
@@ -235,13 +231,15 @@ class DygraphClient(ChartClient):
 
     def set_ylim(self, bottom: Any, top: Any, yaxis: str = "y") -> Self:
         """Set the value range of the y axis or the twin axis."""
+        _check_yaxis(yaxis)
         if bottom > top:
             raise Unsupported("DygraphClient cannot show an inverted y axis")
         self._ranges[yaxis] = (bottom, top)
         return self
 
-    def set_xtimeunit(self, unit: str) -> Self:
+    def set_xtimeunit(self, unit: str, xaxis: str = "x") -> Self:
         """Set the periodicity of the date axis."""
+        _check_xaxis(xaxis)
         if unit not in PERIODICITIES:
             raise Unsupported(f"DygraphClient cannot show {unit!r} periods")
         self._periodicity = PERIODICITIES[unit]
@@ -268,9 +266,7 @@ class DygraphClient(ChartClient):
             msg = "DygraphClient has no series: dygraphs needs at least one"
             raise ValueError(msg)
         series = self._ordered()
-        bars = any(
-            s["low"] is not None and not s.get("on_zero") for s in series
-        )
+        bars = any(s["low"] is not None and not s.get("on_zero") for s in series)
         index = sorted({value for s in series for value in s["x"]})
         frame = pd.DataFrame(
             {s["name"]: _column(s, index, bars) for s in series},
@@ -332,24 +328,45 @@ class DygraphClient(ChartClient):
 
     # helpers ----------------------------------------------------------------------
 
+    def _line_options(self, mark: ir.Line) -> dict[str, Any]:
+        """Return the `Dygraph.series` options of a line; raise before any change."""
+        if mark.interpolate not in ("linear", "step-after"):
+            raise Unsupported(f"DygraphClient cannot show steps {mark.interpolate!r}")
+        options: dict[str, Any] = {}
+        if mark.dash is None:
+            options["stroke_width"] = 0
+        else:
+            options["stroke_width"] = _px(mark.linewidth)
+            if mark.dash != "solid":
+                options["stroke_pattern"] = _pattern(mark.dash)
+        if mark.interpolate == "step-after":
+            options["step_plot"] = True
+        if mark.shape is not None:
+            options.update(_marker(mark.shape, mark.size))
+        return options
+
     def _add(
         self,
         kind: str,
-        x: Any,
+        mark: Any,
         y: list[Any],
-        style: dict[str, Any],
         options: dict[str, Any],
         low: list[Any] | None = None,
         high: list[Any] | None = None,
     ) -> None:
-        x = list(x)
+        """Keep a series; raise `Unsupported` before any change."""
+        _check_axes(mark)
+        x = list(mark.x)
         self._check_x(x)
         if len(set(x)) != len(x):
             raise Unsupported(f"DygraphClient cannot show a {kind} with repeated x")
+        if x:
+            self._dates = isinstance(x[0], datetime.datetime)
         names = {s["name"] for s in self._series}
-        name = style.get("label") or f"series {len(self._series) + 1}"
+        name = mark.label or f"series {len(self._series) + 1}"
         while name in names:
             name += "'"
+        color = mark.color[:7] if kind == "area" else _css(mark.color)
         self._series.append(
             {
                 "kind": kind,
@@ -358,29 +375,21 @@ class DygraphClient(ChartClient):
                 "y": y,
                 "low": low,
                 "high": high,
-                "color": style.get("color", "#000000")[:7],
-                "yaxis": style.get("yaxis", "y"),
+                "color": color,
+                "yaxis": mark.yaxis,
                 "options": options,
             }
         )
 
     def _check_x(self, values: list[Any]) -> None:
         """Raise `Unsupported` unless the x values are all numbers or all dates."""
-        for value in values:
-            if isinstance(value, str):
-                raise Unsupported("DygraphClient cannot show a category x axis")
-            dates = isinstance(value, datetime.datetime)
-            if self._dates is None:
-                self._dates = dates
-            elif self._dates != dates:
-                raise Unsupported("DygraphClient cannot mix dates and numbers on x")
-
-    def _set_fill_alpha(self, alpha: float | None) -> None:
-        """Keep the opacity of the fills: dygraphs has one for the whole chart."""
-        alpha = 1.0 if alpha is None else alpha
-        if self._fill_alpha is not None and self._fill_alpha != alpha:
-            raise Unsupported("DygraphClient cannot show fills of different opacity")
-        self._fill_alpha = alpha
+        if any(isinstance(value, str) for value in values):
+            raise Unsupported("DygraphClient cannot show a category x axis")
+        kinds = {isinstance(value, datetime.datetime) for value in values}
+        if self._dates is not None:
+            kinds.add(self._dates)
+        if len(kinds) > 1:
+            raise Unsupported("DygraphClient cannot mix dates and numbers on x")
 
     def _ordered(self) -> list[dict[str, Any]]:
         """Return the series, those in the legend first, in the legend's order."""
@@ -393,27 +402,47 @@ class DygraphClient(ChartClient):
         return ordered
 
 
-def _marker(marker: str, style: dict[str, Any] | None) -> dict[str, Any]:
-    """Return the `Dygraph.series` options of a matplotlib marker."""
-    if marker not in SHAPES:
-        raise Unsupported(f"DygraphClient cannot show marker {marker!r}")
+def _check_axes(mark: Any) -> None:
+    _check_xaxis(mark.xaxis)
+    _check_yaxis(mark.yaxis)
+
+
+def _check_xaxis(xaxis: str) -> None:
+    if xaxis != "x":
+        raise Unsupported(f"DygraphClient has one x axis, not {xaxis!r}")
+
+
+def _check_yaxis(yaxis: str) -> None:
+    if yaxis not in ("y", "y2"):
+        raise Unsupported(f"DygraphClient has the y axes 'y' and 'y2', not {yaxis!r}")
+
+
+def _marker(shape: str, size: float) -> dict[str, Any]:
+    """Return the `Dygraph.series` options of a marker shape and its area."""
+    if shape not in SHAPES:
+        raise Unsupported(f"DygraphClient cannot show marker {shape!r}")
     options: dict[str, Any] = {"draw_points": True}
-    if SHAPES[marker] != "dot":
-        options["point_shape"] = SHAPES[marker]
-    if style is not None:
-        # matplotlib's size is the marker area in pt^2; dygraphs' the radius in px.
-        options["point_size"] = round(math.sqrt(style.get("size", 36.0)) / 2 * PX_PER_PT, 3)
+    if SHAPES[shape] != "dot":
+        options["point_shape"] = SHAPES[shape]
+    # chartir's size is the marker area in pt^2; dygraphs' the radius in px.
+    options["point_size"] = round(math.sqrt(size) / 2 * PX_PER_PT, 3)
     return options
 
 
-def _yerrors(errors: dict[str, Any]) -> tuple[list[Any], list[Any]]:
+def _pattern(dash: ir.Dash) -> str | list[int]:
+    """Return a dygraphs stroke pattern: a name, or on/off lengths in pixels."""
+    if isinstance(dash, str):
+        return PATTERNS[dash]
+    return [max(1, round(length * PX_PER_PT)) for length in dash]
+
+
+def _yerrors(errors: ir.ErrorBar) -> tuple[list[Any], list[Any]]:
     """Return the low and high ends of vertical error bars."""
-    if errors.get("xlow") or errors.get("xhigh"):
+    if errors.xlow or errors.xhigh:
         raise Unsupported("DygraphClient cannot show horizontal error bars")
-    low, high = errors.get("ylow"), errors.get("yhigh")
-    if not low or not high:
+    if not errors.ylow or not errors.yhigh:
         raise Unsupported("DygraphClient cannot show error bars without y ends")
-    return list(low), list(high)
+    return list(errors.ylow), list(errors.yhigh)
 
 
 def _column(series: dict[str, Any], index: list[Any], bars: bool) -> list[Any]:
@@ -452,11 +481,15 @@ def _px(points: float) -> float:
     return round(points * PX_PER_PT, 3)
 
 
-def _css(color: str, alpha: float | None) -> str:
-    """Return "#rrggbb" (with an optional alpha) as a CSS colour."""
-    if alpha is None and len(color) == 7:
-        return color
-    if alpha is None:
-        alpha = int(color[7:9], 16) / 255
+def _alpha(color: str) -> float:
+    """Return the opacity of "#rrggbbaa", rounded as chartbridge's clients do."""
+    return round(int(color[7:9] or "ff", 16) / 255, 2)
+
+
+def _css(color: str) -> str:
+    """Return "#rrggbbaa" as "#rrggbb" if opaque, else as CSS "rgba(...)"."""
+    alpha = _alpha(color)
+    if alpha == 1:
+        return color[:7]
     red, green, blue = (int(color[i : i + 2], 16) for i in (1, 3, 5))
     return f"rgba({red}, {green}, {blue}, {alpha:g})"

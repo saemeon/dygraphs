@@ -48,7 +48,7 @@ done when: chartbridge is on PyPI, the `[tool.uv.sources]` path source in `pypro
 - Q: Publish chartbridge to PyPI before the next dygraphs release?
   - why: `dygraphs[matplotlib]` installs nothing without it, and CI fails while the path source is in `pyproject.toml`
   - options: done | later | drop
-  - proposed: publish chartbridge 0.1, then pin `chartbridge>=0.1`
+  - proposed: publish chartbridge with chartir 0.2 (commit 3f1579b or later), then pin `chartbridge>=` that release; the client does not work with chartir 0.1
 
 ### Docs
 

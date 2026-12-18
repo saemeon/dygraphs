@@ -1,7 +1,7 @@
 """Dygraph.from_matplotlib and the chartbridge client: matplotlib → chartir → Dygraph.
 
 Expected configs are written by hand from the figures, not taken from the code.
-Line widths: matplotlib points × 96/72 = dygraphs pixels (1.5 pt → 2.0 px).
+Line widths: matplotlib points * 96/72 = dygraphs pixels (1.5 pt → 2.0 px).
 """
 
 import datetime
@@ -14,6 +14,8 @@ matplotlib = pytest.importorskip("matplotlib")
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
+from chartbridge import ir  # noqa: E402
+from chartbridge.client import Unsupported  # noqa: E402
 from chartbridge.read import read_axes  # noqa: E402
 from chartbridge.write import write  # noqa: E402
 
@@ -65,7 +67,11 @@ def test_date_line():
         [1.0, 2.0, 3.0],
     ]
     assert attrs["labels"] == ["Date", "a"]
-    assert (attrs["title"], attrs["xlabel"], attrs["ylabel"]) == ("Title", "day", "value")
+    assert (attrs["title"], attrs["xlabel"], attrs["ylabel"]) == (
+        "Title",
+        "day",
+        "value",
+    )
     assert attrs["colors"] == ["#ff0000"]
     assert attrs["series"]["a"] == {
         "axis": "y",
@@ -73,7 +79,10 @@ def test_date_line():
         "strokePattern": [7, 3],
     }
     assert attrs["axes"]["y"]["valueRange"] == [0, 4]
-    assert attrs["dateWindow"] == ["2024-01-01T00:00:00.000Z", "2024-01-03T00:00:00.000Z"]
+    assert attrs["dateWindow"] == [
+        "2024-01-01T00:00:00.000Z",
+        "2024-01-03T00:00:00.000Z",
+    ]
     assert "customBars" not in attrs
     assert attrs["legend"] == "auto"  # the figure has no legend
 
@@ -172,24 +181,28 @@ def test_points_steps_and_bars():
     config = convert(fig)
     series = config["attrs"]["series"]
     # s=36 pt² is a marker 6 pt wide: radius 3 pt = 4 px.
-    assert series["pts"] == {"axis": "y", "strokeWidth": 0, "drawPoints": True, "pointSize": 4.0}
+    assert series["pts"] == {
+        "axis": "y",
+        "strokeWidth": 0,
+        "drawPoints": True,
+        "pointSize": 4.0,
+    }
     assert config["pointShape"] == {"pts": "square"}
     assert series["st"]["stepPlot"] is True
     assert "barSeriesPlotter" in series["bars"]["plotter"].code
 
 
 def test_unsupported_marks_are_problems():
-    fig, ax = plt.subplots()
+    _fig, ax = plt.subplots()
     ax.plot([0, 1, 2], [1, 2, 3], label="a")
     ax.barh([0, 1], [1, 2])
     ax.text(0.5, 0.5, "note")
-    client = DygraphClient()
-    problems = write(read_axes(ax), client)
-    assert problems == [
+    client = DygraphClient.from_chart(read_axes(ax))
+    assert client.problems == [
         "DygraphClient cannot show horizontal bars",
         "DygraphClient cannot show a text",
     ]
-    assert client.check() == problems
+    assert write(read_axes(ax), DygraphClient()) == client.problems
     assert client.to_dygraph().to_dict()["attrs"]["labels"][1:] == ["a"]
 
 
@@ -217,7 +230,9 @@ def test_from_matplotlib_takes_one_axes_only():
 
 
 def test_client_config_is_dygraph_dict():
-    client = DygraphClient().line([0, 1], [1, 2], label="a", color="#123456")
+    client = DygraphClient().line(
+        ir.Line(x=(0, 1), y=(1, 2), label="a", color="#123456ff")
+    )
     built = client.to_dygraph().to_dict()
     config = client.to_config()
     assert (config["attrs"], config["data"]) == (built["attrs"], built["data"])
@@ -230,3 +245,23 @@ def test_area_below_zero_is_filled_line():
     config = convert(fig)
     assert config["data"][1] == [-1.0, -2.0, -1.0]
     assert config["attrs"]["series"]["area"]["fillGraph"] is True
+
+
+def test_unsupported_mark_changes_nothing():
+    client = DygraphClient().line(ir.Line(x=(0, 1), y=(1, 2), label="a"))
+    with pytest.raises(Unsupported):
+        client.line(ir.Line(x=("a", "b"), y=(1, 2), label="b"))
+    with pytest.raises(Unsupported):
+        client.area(ir.Area(x=(0, 0), height=(1, 2), bottom=(0, 0), color="#00000080"))
+    assert [s["name"] for s in client._series] == ["a"]
+    assert client._fill_alpha is None
+
+
+def test_dash_tuple_and_shape_names():
+    client = DygraphClient().line(
+        ir.Line(x=(0, 1), y=(1, 2), label="a", dash=(3.0, 1.5), shape="triangle-up")
+    )
+    attrs = client.to_dygraph().to_dict()
+    # 3 pt and 1.5 pt are 4 px and 2 px.
+    assert attrs["attrs"]["series"]["a"]["strokePattern"] == [4, 2]
+    assert attrs["pointShape"] == {"a": "triangle"}
