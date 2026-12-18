@@ -27,6 +27,7 @@ Framework-agnostic core with adapters for [Plotly Dash](https://dash.plotly.com/
 pip install dygraphs            # core only
 pip install dygraphs[dash]      # + Plotly Dash adapter
 pip install dygraphs[shiny]     # + Shiny for Python adapter
+pip install dygraphs[matplotlib]  # + Dygraph.from_matplotlib
 ```
 
 ## Mental model
@@ -233,8 +234,37 @@ chart.show()  # uses IPython.display.HTML
 | numpy array | `np.array([[1, 10], [2, 20]])` |
 | CSV string | `"Date,A,B\n2024-01-01,1,2\n..."` |
 | CSV file | `Dygraph.from_csv("data.csv")` |
+| matplotlib figure | `Dygraph.from_matplotlib(fig)` |
 
 DatetimeIndex is auto-detected and formatted for the x-axis.
+
+## From matplotlib
+
+`Dygraph.from_matplotlib(fig)` turns a matplotlib time-series figure into a
+Dygraph. [mplbridge](https://github.com/saemeon/mplbridge) reads the figure;
+install it with the `matplotlib` extra.
+
+```python
+import matplotlib.pyplot as plt
+import pandas as pd
+
+from dygraphs import Dygraph
+
+days = pd.date_range("2024-01-01", periods=30)
+fig, ax = plt.subplots()
+ax.plot(days, range(30), label="sales")
+ax.fill_between(days, range(-5, 25), range(5, 35), alpha=0.3, label="range")
+ax.axvspan(days[10], days[15], color="grey", alpha=0.2)
+ax.legend()
+
+chart = Dygraph.from_matplotlib(fig)
+```
+
+Lines, steps, points, bars, areas and bands, error bars, `axvline`,
+`axhline`, `axvspan`, `axhspan`, a twin y axis, titles, labels and limits
+carry over. Areas, bands and error bars become dygraphs custom bars. What
+dygraphs cannot show (texts, horizontal bars, category axes, ...) is left out
+with a warning; `strict=True` raises instead.
 
 ## Builder Methods
 

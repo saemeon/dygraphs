@@ -41,6 +41,8 @@ pandas = ["pandas>=1.5.0"]
 # ship these public APIs.
 dash = ["dash>=2.9.0", "dash-wrap>=0.0.1", "dash-capture>=0.0.14"]
 shiny = ["shiny>=0.6.0"]
+# mplbridge reads matplotlib figures for Dygraph.from_matplotlib.
+matplotlib = ["mplbridge>=0.1", "pandas>=1.5.0"]
 all = [
     "pandas>=1.5.0",
     "dash>=2.9.0",
@@ -63,6 +65,7 @@ test = [
     "dash>=2.9.0",
     "pillow",
     "dygraphs[all]",
+    "dygraphs[matplotlib]",
 ]
 doc = ["mkdocs", "mkdocs-material", "mkdocstrings[python]", "mike"]
 dev = [
@@ -72,6 +75,10 @@ dev = [
     { include-group = "test" },
     { include-group = "doc" },
 ]
+
+# mplbridge is not on PyPI yet: a sibling checkout until it is (ROADMAP.md).
+[tool.uv.sources]
+mplbridge = { path = "../mplbridge", editable = true }
 
 [build-system]
 requires = ["setuptools>=61.0", "wheel", "setuptools-scm>=8.0"]

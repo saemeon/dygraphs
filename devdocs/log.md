@@ -74,3 +74,65 @@ A four-model package review (archived session "dygraphs: fixedtz ticker fails on
 - README and docs named `to_json`, `to_dash` and `to_shiny`, which do not exist (`test_docs_methods.py`).
 - `Dygraph(width=, height=)` sizes the `to_html()` container when `to_html()` gets no size; the adapters keep their own size.
 Not fixed: the findings the reviewers checked only in Chrome (plotters in Dash and Shiny, options that `render_core.js` drops, the error-bar recipe) and the smaller items. Most share one root cause, the two renderers; the owner has not decided yet whether they go to ROADMAP.md.
+
+## [2026-12-18] done | Dygraph.from_matplotlib through chartbridge
+`src/dygraphs/chartbridge.py` holds `DygraphClient`, a `chartbridge.client.ChartClient` subclass; `Dygraph.from_matplotlib(fig, strict=False)` reads the figure with chartbridge and writes it to the client. Mapping in `devdocs/architecture.md` "matplotlib". `tests/dygraphs/test_chartbridge.py`: 12 tests with hand-written expected configs (date line, twin axis with different x, band, area on and below zero, error bars, spans and lines on dates, points, steps and bars, problems). Checked in a browser: bands, twin axis, shading, events, bars, steps and points render.
+
+## [2026-12-18] decision | chartbridge client lives in dygraphs, as an optional extra
+The owner decided that chartbridge keeps the `Target` protocol and each library keeps its own client. The extra is `matplotlib` (`chartbridge`, `pandas`), named after what users convert from. The entry point is the classmethod `Dygraph.from_matplotlib`, as `Dygraph.from_csv`; R has no equivalent. Problems become one `UserWarning`, as the conversion is lossy by design; `strict=True` raises. chartbridge is not on PyPI yet, so `pyproject.toml` has a uv path source `../chartbridge`; ROADMAP.md "chartbridge on PyPI" tracks the removal.
+
+## [2026-12-18] done | DygraphClient on chartbridge's chartir 0.2 protocol
+chartbridge 3f1579b changed the protocol: typed marks and groups instead of data plus style keywords, `#rrggbbaa` colours without `alpha`, neutral dash, shape and interpolate names, axes by ID. `DygraphClient` follows it; a method that raises `Unsupported` now checks everything before it keeps anything. `write` no longer fills `client.problems`; `DygraphClient.from_chart` does. 15 client tests pass (two new: a failing mark changes nothing; dash tuples and shape names), 584 in `tests/dygraphs` and `tests/dash`; prek and `mkdocs build --strict` pass; the two probe charts render as before in a browser.
+
+## [2026-12-18] done | DygraphClient leaves autoscaled limits to dygraphs
+chartbridge 938bc7c passes `auto` to `set_xlim` and `set_ylim`. With `auto=True` the client sets no `dateWindow` or `valueRange`, so dygraphs fits the range to the data instead of copying matplotlib's padded range. `Dygraph.from_matplotlib` reports `Figure.unread` as problems. 17 client tests pass (the autoscale test fails when `auto` is ignored), 586 in `tests/dygraphs` and `tests/dash`; prek passes.
+
+## [2026-12-18] done | DygraphClient on chartbridge 2f28d52: dodge, errorevery, patterns
+chartbridge now gives the parts of a `dodge` group the shared x. Without a `dodge` method the client drew the parts as plain bar series on the same x, which overlap; `DygraphClient.dodge` now draws them with `multi_column_group`. Error bars with `errorevery` were matched to the line by position and misaligned; they now go by x. Fill patterns and per-bar colours are problems; hollow markers are drawn filled. Charts with bars keep matplotlib's x range even when it was autoscaled, because dygraphs' own fit cuts the first and last bar in half (seen in the browser). 21 client tests pass (dodge and errorevery tests fail on the old client), 590 in `tests/dygraphs` and `tests/dash`; prek passes.
+
+## [2026-12-18] done | Client checked on chartbridge 0c9ffcd
+chartbridge now reports a dodge group that a target draws as overlapping parts. A test pins that dodged bars with error bars raise with `strict=True`. 22 client tests pass, 591 in `tests/dygraphs` and `tests/dash`; prek passes. The client needs no code change for 0c9ffcd.
+
+## [2026-12-18] done | Client on chartbridge's chartir 0.3 legends
+chartbridge 7b7ddd3 replaces `Chart.legend` and `legend_order` with `Chart.legends` and calls `Target.legend` once per `ir.Legend`. `DygraphClient.legend` orders the series by the entry labels, appending the labels of later legends (the twin axis's); a legend with a colour-bar `scale` is a problem. `Dygraph.from_matplotlib` gives a figure legend (`fig.legend`) to the figure's one chart. 23 client tests pass (the figure-legend test fails without that step), 592 in `tests/dygraphs` and `tests/dash`; prek passes. `uv.lock` picks up chartbridge's new dev dependency.
+
+## [2026-12-18] done | Stacks and log scales in DygraphClient
+Owner decision, relayed by the coordinating session: "dygraphs should really cover as much as somehow possible". `DygraphClient.stack` draws a stack of areas with `stackedGraph` when it is the chart's only series, else with `stacked_ribbon_group`; a stack of bars with `stacked_bar_group`. dygraphs stacks the first column on top, so the parts take their columns from the top part down (seen reversed in the browser before the fix). `stacked_line_group` draws only lines and gave invisible areas; not used. A stack and custom-bar bands cannot share a chart: the second one is a problem. `set_xscale`/`set_yscale` "log" set `logscale`; other scales are problems. Charts with bars or areas on zero keep matplotlib's autoscaled y range, because dygraphs' own fit leaves out zero. Tests: 5 new, 4 fail on the old client (the symlog refusal was already there); 597 pass in `tests/dygraphs` and `tests/dash`; prek passes; three stack layouts checked in the browser.
+
+## [2026-12-18] done | Texts on data points as dygraphs annotations
+`DygraphClient.text` turns a text that sits on a data point of a series (the arrow tip if it has an arrow, else its anchor) into `Dygraph.annotation` on that series, with the text as label and tooltip and a box about 7 px wide a letter. Other texts are problems. Found: chartbridge drops the arrow of `annotate(..., arrowprops={})` with no note; reported to the coordinating session. 2 new tests, both fail on the old client; 599 pass; checked in the browser.
+
+## [2026-12-18] done | Named ticks as dygraphs ticker functions
+`set_xticks`/`set_yticks` become an axis `ticker` function that returns the named ticks in view. The names are HTML-escaped (dygraphs puts tick labels into the page as HTML; `<mid>` vanished in the browser before), then `<`, `>` and `&` are written as JS escapes, because JS code goes into the page unescaped. Date axes refuse named ticks. dygraphs leaves out a tick label that would overflow the right edge. 1 new test, fails on the old client; 600 pass; checked in the browser.
+
+## [2026-12-18] done | Tick formats from Python format strings
+`set_xformat`/`set_yformat` become `axisLabelFormatter` and `valueFormatter` functions on the axis. A small JS port of Python's format spec handles the types f, e, g, % and the empty type (approximated as g), grouping with `,` or `_`, the `+` sign, prefix and suffix, `factor` (labels show value * factor) and `auto` (decimals follow the view: `max(0, ceil(-log10(span/5)))`). Ties round to even, as in Python. Date axes refuse formats. A node test compares the JS output with Python's `format` on 8 templates and 9 values each; it skips without node. 11 new tests, all fail on the old client (set_yformat raised); 611 pass; checked in the browser (`%` and `km` ticks).
+
+## [2026-12-18] done | Category x axes; horizontal areas and limit error bars refused
+Categories on x take the positions 0, 1, 2, ... in the order they first appear, with a ticker that names them and an x value formatter that names the hovered one; a mark that raises adds no category. Two silent wrong outputs found in the coverage audit now are problems: a horizontal area (`fill_betweenx`, `Area.orient`) was drawn as a vertical one, and error bars that mark limits (`lolims`, `uplims`) were drawn as plain bars. 3 new tests, all fail on the old client; one old test used string x to force an error and now uses mixed dates and numbers. Checked in the browser.
+
+## [2026-12-18] done | See-through points and stepped areas
+Points with an alpha below 1 take an `rgba(...)` colour, as lines already did. Areas and bands with `step-after` (`fill_between(step="post")`) set `stepPlot`; dygraphs fills steps and steps custom-bar bands. Stacked stepped areas stay a problem (not checked). 1 new test, fails on the old client; checked in the browser.
+
+## [2026-12-18] done | Stems with dygraphs' stem plotter
+`DygraphClient.stem` takes chartir's `stem` group (a `Point` for the heads, a `Rule` per stem, the base `Rule`) to `Dygraph.stem_series`. Stems must start at zero, as the vendored stem plotter draws from zero; other stems are problems. The base line is a limit at zero across the whole plot, where matplotlib draws it over the data range only. Charts with stems keep matplotlib's x and y ranges, so heads at the ends are not cut. 2 new tests, both fail on the old client; checked in the browser.
+
+## [2026-12-18] finding | Coverage audit of DygraphClient
+`devdocs/matplotlib-coverage.md` lists each Target method and chartir field that dygraphs could show but the client refuses or ignores, with effort. Cheap ones are built (category x axes, see-through points, stepped areas, stems); two silent wrong outputs are now problems. Most of the rest needs small JS callbacks (partial rules and rectangles, free text, per-point sizes and colours, hollow markers, date formats). Protocol gap: `Target` does not pass `Axis.categories`.
+
+## [2026-12-18] finding | Reading a Dygraph into chartir
+`devdocs/dygraphs-to-chartir.md` lists the dygraphs options chartir cannot express, in three groups: static look chartir lacks (grid and axis style, SI suffixes, candlesticks, stroke borders, hidden series), interactive features (zoom, range selector, roller, highlight, sync, callbacks), and dygraphs-only features (custom plotters, plugins, data handlers, CSS and JS). A reader would keep the series and the static state now; a `meta["dygraphs"]` extension field would allow a lossless round trip, but needs a chartbridge decision.
+
+## [2026-12-18] decision | Reader of a Dygraph into chartir is an idea, not planned
+The owner likes the idea: a dashboard chart exports to a static PDF through matplotlib or to other chartbridge clients. Not built now; ROADMAP Ideas. `devdocs/dygraphs-to-chartir.md` is now its design note: for each dygraphs option, the chartir field it maps to, or "unread" with its group (a static look chartir lacks, b interactive, c dygraphs-only). Unread options go to `Chart.unread`, so `write` reports them as problems.
+
+## [2026-12-18] done | Grid, hidden tick labels, tick steps and date formats (chartir 0.3, chartbridge d5aae10)
+- `set_xgrid`/`set_ygrid` set `drawGrid` per axis. chartir draws no grid unless asked, so `drawGrid` is now false on x and y by default, as PlotlyChart does. This changes the look of every converted chart.
+- Hidden tick labels: an `axisLabelFormatter` that gives empty text. Chosen over `drawAxis: false`, which also hides the axis line.
+- Tick step: a ticker at the multiples of the step, labelled by the axis's label formatter. It falls back to dygraphs' own ticks above 1000 ticks. Date and log axes refuse a step.
+- Date formats: a strftime port in JS for the tick labels only; the hover keeps dygraphs' full date. Unknown directives (e.g. `%Z`) are problems.
+- `set_xunit` gives the category order of the axis.
+- 12 new tests (6 of them strftime templates, compared with Python's `strftime` in node); all fail on the old client. Checked in the browser.
+
+## [2026-12-18] decision | chartbridge is renamed to mplbridge
+Owner decision. The package and import are `mplbridge`; the format keeps the name chartir. Here: `dygraphs/chartbridge.py` → `dygraphs/mplbridge.py` (class `DygraphClient` unchanged), the `matplotlib` extra depends on `mplbridge`, the uv path source is `../mplbridge`, and the tests sit in `tests/dygraphs/test_mplbridge.py`. Older entries keep the old name; their commit hashes are mplbridge commits now.

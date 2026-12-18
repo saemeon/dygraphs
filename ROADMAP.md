@@ -4,6 +4,7 @@ Python port of R dygraphs, with Dash and Shiny adapters.
 ## In progress
 ## Todo
 - Dash and Shiny: honour `fixedtz` in `render_core.js` (tz-aware index); today the labels are in browser-local time, while `to_html()` uses the index time zone (log 2026-12-17)
+- [ ] [mplbridge on PyPI](#mplbridge-on-pypi) (owner)
 ## Review
 ## Ideas
 - Flask blueprint that serves `dash_render.js` as `<script src>` (as htmlwidgets does); worth it only when many charts per page make the duplicated callback bodies a payload problem
@@ -11,6 +12,7 @@ Python port of R dygraphs, with Dash and Shiny adapters.
 - Selenium capture tests (DPR, edge probes); the static checks already cover these regressions
 - Group sync stress tests (multi-chart zoom); add when a regression happens
 - Opts store for cheap cosmetic updates; revisit on performance walls (sketch in `devdocs/architecture.md`)
+- Reader: a Dygraph into chartir, so a dashboard chart exports to a static PDF through matplotlib or to other mplbridge clients; interactive options are reported as unread (owner likes the idea, 2026-12-18). Design note: `devdocs/dygraphs-to-chartir.md`
 
 ## Topics
 
@@ -37,6 +39,17 @@ done when: `docs/index.md` shows the Shiny decorator path in the mental-model di
 #### Shiny capture
 done when: a `dygraph_strategy()` equivalent for shinycapture exports a dygraphs chart as PNG in a Shiny app
 - Optional phase.
+
+### matplotlib
+`Dygraph.from_matplotlib` through mplbridge (log 2026-12-18).
+
+#### mplbridge on PyPI
+done when: mplbridge is on PyPI, the `[tool.uv.sources]` path source in `pyproject.toml` is gone, and `uv sync --group test` passes in CI (owner)
+- Until then the `matplotlib` extra and the test group need an mplbridge checkout at `../mplbridge`. CI cannot resolve that path source, so the CI install fails until mplbridge is on PyPI; the owner accepted this by merging the branch on 2026-12-18.
+- Q: Publish mplbridge to PyPI before the next dygraphs release?
+  - why: `dygraphs[matplotlib]` installs nothing without it, and CI fails while the path source is in `pyproject.toml`
+  - options: done | later | drop
+  - proposed: publish mplbridge (the renamed chartbridge, commit 818fff0 or later; chartir 0.3), then pin `mplbridge>=` that release; the client needs chartir 0.3 (legends, `set_xunit`, grid, hidden labels, tick step)
 
 ### Docs
 

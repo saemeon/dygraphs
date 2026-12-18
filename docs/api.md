@@ -41,6 +41,7 @@
         - update
         - copy
         - from_csv
+        - from_matplotlib
         - to_html
         - to_dict
         - to_js
@@ -90,6 +91,10 @@
 ::: dygraphs.dash.capture.DYGRAPH_HIDE_SELECTORS
 
 ::: dygraphs.dash.modebar.DyModebarButton
+
+## matplotlib
+
+::: dygraphs.mplbridge.DygraphClient
 
 ## Utilities
 

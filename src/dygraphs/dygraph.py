@@ -4083,3 +4083,71 @@ class Dygraph:
         """
         csv_text = Path(path).read_text()
         return cls(csv_text, **kwargs)
+
+    # ---- from_matplotlib (class method) ------------------------------
+
+    @classmethod
+    def from_matplotlib(cls, fig: Any, *, strict: bool = False) -> Dygraph:
+        """Create a Dygraph from a matplotlib figure or Axes.
+
+        Python-only; R dygraphs has no equivalent. mplbridge reads the figure
+        into its chart format, and `dygraphs.mplbridge.DygraphClient` writes
+        that into a Dygraph. Needs the ``matplotlib`` extra.
+
+        Parameters
+        ----------
+        fig : matplotlib.figure.Figure or matplotlib.axes.Axes
+            The chart: a figure with one Axes (and its twin from ``twinx``), or
+            one Axes.
+        strict : bool
+            If True, raise `ValueError` when part of the chart cannot be shown;
+            if False, warn and leave that part out.
+
+        Raises
+        ------
+        ValueError
+            If the figure has more than one chart, or, with `strict`, if part
+            of the chart cannot be shown.
+
+        Warns
+        -----
+        UserWarning
+            If part of the chart cannot be shown and `strict` is False.
+
+        Examples
+        --------
+        >>> fig, ax = plt.subplots()
+        >>> ax.plot(df.index, df["temp"], label="temp")
+        >>> chart = Dygraph.from_matplotlib(fig)
+        """
+        import dataclasses
+        import warnings
+
+        from mplbridge.read import read_axes, read_figure
+        from mplbridge.write import write
+
+        from dygraphs.mplbridge import DygraphClient
+
+        unread: tuple[str, ...] = ()
+        if hasattr(fig, "get_xlim"):
+            chart = read_axes(fig)
+        else:
+            figure = read_figure(fig)
+            if len(figure.charts) != 1:
+                msg = f"the figure has {len(figure.charts)} charts; pass one Axes"
+                raise ValueError(msg)
+            chart, unread = figure.charts[0], figure.unread
+            # A figure legend (fig.legend) belongs to the figure's one chart.
+            chart = dataclasses.replace(
+                chart, legends=(*chart.legends, *figure.legends)
+            )
+        if strict and unread:
+            msg = "not read: " + "; ".join(unread)
+            raise ValueError(msg)
+        client = DygraphClient()
+        problems = write(chart, client, strict=strict)
+        problems += [f"not read: {what}" for what in unread]
+        if problems:
+            msg = "parts of the chart are left out: " + "; ".join(problems)
+            warnings.warn(msg, stacklevel=2)
+        return client.to_dygraph()
