@@ -125,3 +125,11 @@ Points with an alpha below 1 take an `rgba(...)` colour, as lines already did. A
 
 ## [2026-12-18] decision | Reader of a Dygraph into chartir is an idea, not planned
 The owner likes the idea: a dashboard chart exports to a static PDF through matplotlib or to other chartbridge clients. Not built now; ROADMAP Ideas. `devdocs/dygraphs-to-chartir.md` is now its design note: for each dygraphs option, the chartir field it maps to, or "unread" with its group (a static look chartir lacks, b interactive, c dygraphs-only). Unread options go to `Chart.unread`, so `write` reports them as problems.
+
+## [2026-12-18] done | Grid, hidden tick labels, tick steps and date formats (chartir 0.3, chartbridge d5aae10)
+- `set_xgrid`/`set_ygrid` set `drawGrid` per axis. chartir draws no grid unless asked, so `drawGrid` is now false on x and y by default, as PlotlyChart does. This changes the look of every converted chart.
+- Hidden tick labels: an `axisLabelFormatter` that gives empty text. Chosen over `drawAxis: false`, which also hides the axis line.
+- Tick step: a ticker at the multiples of the step, labelled by the axis's label formatter. It falls back to dygraphs' own ticks above 1000 ticks. Date and log axes refuse a step.
+- Date formats: a strftime port in JS for the tick labels only; the hover keeps dygraphs' full date. Unknown directives (e.g. `%Z`) are problems.
+- `set_xunit` gives the category order of the axis.
+- 12 new tests (6 of them strftime templates, compared with Python's `strftime` in node); all fail on the old client. Checked in the browser.

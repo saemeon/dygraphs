@@ -9,6 +9,7 @@ Effort: S is less than half a day and needs no new JS. M needs a small JS functi
 - See-through points (`rgba` colour).
 - Stepped areas and bands (`step-after`, through `stepPlot`).
 - Stems (group `stem`, through `Dygraph.stem_series`).
+- Later (chartir 0.3, chartbridge d5aae10): grid lines, hidden tick labels, tick steps, date formats (strftime), the category order from `set_xunit`.
 - Two silent wrong outputs are now problems: horizontal areas (`fill_betweenx`) and error bars that mark limits (`lolims`, `uplims`).
 
 ## Refused today
@@ -16,7 +17,6 @@ Effort: S is less than half a day and needs no new JS. M needs a small JS functi
 |---|---|---|---|
 | `area`, `stack`: fills of different opacity | `fillAlpha` is per chart for filled lines | S for bands only | dygraphs reads `fillAlpha` per series for custom bars, not for `fillGraph` |
 | `stack`: stepped areas | `stackedGraph` with `stepPlot` | S | probably works; not checked in the browser |
-| set_xformat on a date axis | `DateFormatter` strings (`%Y-%m`) | M | a small strftime port as `axisLabelFormatter`, as for numbers |
 | set_xticks on a date axis | named date ticks | S | the ticker gets ms; convert the tick dates to ms |
 | `rule`: partial lines | `vlines`, `hlines`, lines with `ymin`/`ymax`, limits on y2 | M | an `underlayCallback` that draws segments in data coordinates |
 | `rect`: partial rectangles, edges, y2 | `axvspan(ymin=...)`, `Rectangle` patches | M | the same `underlayCallback` |
@@ -56,5 +56,5 @@ Effort: S is less than half a day and needs no new JS. M needs a small JS functi
 | `Figure.size` | dygraphs' default size | S | `Dygraph(width=, height=)` from size × dpi; owner decision: fixed pixels in a responsive Dash page |
 
 ## Gaps in chartbridge
-- The `Target` protocol does not pass `Axis.categories`. The client takes the order of first appearance, which is matplotlib's order unless categories were added without data.
+- Fixed in d5aae10: `set_xunit` now passes `Axis.categories`.
 - chartbridge drops the arrow of `annotate(..., arrowprops={})` with no note.

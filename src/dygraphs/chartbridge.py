@@ -97,6 +97,9 @@ class DygraphClient(ChartClient):
         self._tickers: dict[str, str] = {}
         self._formatters: dict[str, str] = {}
         self._categories: dict[str, int] = {}
+        self._date_formats: dict[str, str] = {}
+        self._grid: set[str] = set()
+        self._hidden_labels: set[str] = set()
 
     # marks ------------------------------------------------------------------------
 
@@ -462,7 +465,10 @@ class DygraphClient(ChartClient):
         """Format the x tick labels and hover values; see `set_yformat`."""
         _check_xaxis(xaxis)
         if self._dates:
-            raise Unsupported("DygraphClient cannot format the labels of a date axis")
+            # A strftime format (DateFormatter): tick labels only, so that the
+            # hover value keeps dygraphs' full date.
+            self._date_formats["x"] = _strftime(template)
+            return self
         self._formatters["x"] = _formatter(template, factor, auto, "x")
         return self
 
@@ -503,6 +509,76 @@ class DygraphClient(ChartClient):
         _check_yaxis(yaxis)
         self._tickers[yaxis] = _ticker(ticks, labels)
         return self
+
+    def set_xtickstep(self, step: float, xaxis: str = "x") -> Self:
+        """Set x ticks at the multiples of a step, through a ticker function."""
+        _check_xaxis(xaxis)
+        if self._dates:
+            raise Unsupported("DygraphClient cannot set a tick step on a date axis")
+        self._set_tickstep("x", step)
+        return self
+
+    def set_ytickstep(self, step: float, yaxis: str = "y") -> Self:
+        """Set ticks at the multiples of a step on a y axis, through a ticker function."""
+        _check_yaxis(yaxis)
+        self._set_tickstep(yaxis, step)
+        return self
+
+    def set_xgrid(self, visible: bool, xaxis: str = "x") -> Self:
+        """Show or hide grid lines at the x ticks (dygraphs' ``drawGrid``)."""
+        _check_xaxis(xaxis)
+        (self._grid.add if visible else self._grid.discard)("x")
+        return self
+
+    def set_ygrid(self, visible: bool, yaxis: str = "y") -> Self:
+        """Show or hide grid lines at the ticks of a y axis (dygraphs' ``drawGrid``)."""
+        _check_yaxis(yaxis)
+        (self._grid.add if visible else self._grid.discard)(yaxis)
+        return self
+
+    def set_xticklabels_visible(self, visible: bool, xaxis: str = "x") -> Self:
+        """Show or hide the x tick labels; see `set_yticklabels_visible`."""
+        _check_xaxis(xaxis)
+        (self._hidden_labels.discard if visible else self._hidden_labels.add)("x")
+        return self
+
+    def set_yticklabels_visible(self, visible: bool, yaxis: str = "y") -> Self:
+        """Show or hide the tick labels of a y axis.
+
+        Hidden labels come from an ``axisLabelFormatter`` that gives empty
+        text: the ticks, grid lines and hover values stay. dygraphs'
+        ``drawAxis`` would hide the axis line too.
+        """
+        _check_yaxis(yaxis)
+        (self._hidden_labels.discard if visible else self._hidden_labels.add)(yaxis)
+        return self
+
+    def set_xunit(
+        self,
+        unit: str,
+        categories: Sequence[str] = (),
+        *,
+        orient: str = "bottom",
+        xaxis: str = "x",
+    ) -> Self:
+        """Take the order of the categories of the x axis before the marks.
+
+        Without this call, categories take positions in the order they first
+        appear. The side of the axis is left to dygraphs (bottom).
+        """
+        _check_xaxis(xaxis)
+        if unit == "category":
+            self._categories = {name: i for i, name in enumerate(categories)}
+        return self
+
+    def _set_tickstep(self, axis: str, step: float) -> None:
+        if not step > 0:
+            raise Unsupported(f"DygraphClient cannot set the tick step {step!r}")
+        if axis in self._logscale:
+            raise Unsupported("DygraphClient cannot set a tick step on a log axis")
+        if axis in self._tickers:
+            raise Unsupported("DygraphClient cannot set a tick step with named ticks")
+        self._tickers[axis] = STEP_TICKER.replace("__STEP__", repr(float(step)))
 
     def set_xtimeunit(self, unit: str, xaxis: str = "x") -> Self:
         """Set the periodicity of the date axis."""
@@ -596,6 +672,15 @@ class DygraphClient(ChartClient):
             if axis in self._formatters:
                 code = self._formatters[axis]
                 dg.axis(axis, axis_label_formatter=code, value_formatter=code)
+            if axis in self._date_formats:
+                dg.axis(axis, axis_label_formatter=self._date_formats[axis])
+            if axis in self._hidden_labels:
+                dg.axis(axis, axis_label_formatter="function() { return ''; }")
+        # chartir draws no grid unless asked; dygraphs draws one on x and y.
+        for axis in ("x", "y"):
+            dg.axis(axis, draw_grid=axis in self._grid)
+        if "y2" in self._grid:
+            dg.axis("y2", draw_grid=True)
         if "y2" in self._labels:
             dg.axis("y2", label=self._labels["y2"])
         # Bars and stems at the ends of the data would sit on the plot's edge.
@@ -872,6 +957,69 @@ def _formatter(template: str, factor: float, auto: bool, axis: str) -> str:
     # One pass, so that no text put in is read as a placeholder again.
     code = re.sub(r"__([A-Z]+)__", lambda m: values[m.group(1)], FORMATTER)
     return code
+
+
+#: A dygraphs ticker with ticks at the multiples of a step, labelled by the
+#: axis's label formatter. Too many ticks fall back to dygraphs' own.
+STEP_TICKER = """function(min, max, pixels, opts, dygraph, vals) {
+  var step = __STEP__, first = Math.ceil(min / step - 1e-9), last = Math.floor(max / step + 1e-9);
+  if (last - first > 1000) { return Dygraph.numericTicks(min, max, pixels, opts, dygraph, vals); }
+  var format = opts('axisLabelFormatter'), ticks = [];
+  for (var k = first; k <= last; k++) {
+    var v = parseFloat((k * step).toPrecision(12));
+    ticks.push({v: v, label: format.call(dygraph, v, 0, opts, dygraph)});
+  }
+  return ticks;
+}"""
+
+#: strftime directives -> JS expressions over d (a Date) and u (UTC or not).
+STRFTIME = {
+    "Y": "String(Y)",
+    "y": "pad(Y % 100, 2)",
+    "m": "pad(M + 1, 2)",
+    "d": "pad(D, 2)",
+    "H": "pad(h, 2)",
+    "I": "pad(h % 12 || 12, 2)",
+    "M": "pad(mi, 2)",
+    "S": "pad(s, 2)",
+    "p": "(h < 12 ? 'AM' : 'PM')",
+    "b": "MONTHS[M].slice(0, 3)",
+    "B": "MONTHS[M]",
+    "a": "DAYS[w].slice(0, 3)",
+    "A": "DAYS[w]",
+    "j": "pad(Math.round((Date.UTC(Y, M, D) - Date.UTC(Y, 0, 1)) / 864e5) + 1, 3)",
+    "%": "'%'",
+}
+
+STRFTIME_JS = """function(v, gran, opts, g) {
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+    'August', 'September', 'October', 'November', 'December'];
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function pad(n, w) { n = String(n); while (n.length < w) { n = '0' + n; } return n; }
+  var d = new Date(v), u = typeof opts === 'function' && opts('labelsUTC');
+  var Y = u ? d.getUTCFullYear() : d.getFullYear(), M = u ? d.getUTCMonth() : d.getMonth();
+  var D = u ? d.getUTCDate() : d.getDate(), w = u ? d.getUTCDay() : d.getDay();
+  var h = u ? d.getUTCHours() : d.getHours(), mi = u ? d.getUTCMinutes() : d.getMinutes();
+  var s = u ? d.getUTCSeconds() : d.getSeconds();
+  return __PARTS__;
+}"""
+
+
+def _strftime(template: str) -> str:
+    """Return a dygraphs date label formatter for a strftime format."""
+    import html
+
+    parts: list[str] = []
+    for i, piece in enumerate(re.split(r"%(.)", template)):
+        if i % 2 == 0:
+            if piece:
+                # dygraphs puts tick labels into the page as HTML.
+                parts.append(_js(html.escape(piece)))
+        elif piece in STRFTIME:
+            parts.append(STRFTIME[piece])
+        else:
+            raise Unsupported(f"DygraphClient cannot show dates like {template!r}")
+    return STRFTIME_JS.replace("__PARTS__", " + ".join(parts) or "''")
 
 
 def _check_bar(mark: ir.Bar) -> None:

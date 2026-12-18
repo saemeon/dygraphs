@@ -596,3 +596,108 @@ def test_stems_off_zero_are_a_problem():
     ax.stem([0, 1, 2], [1, 3, 2], bottom=1, label="s")
     with pytest.raises(Unsupported, match="stems from zero to their heads only"):
         DygraphClient().stem(read_axes(ax).marks[0])
+
+
+def _node(script):
+    """Return the JSON that a node script prints."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("needs node to run the generated JS")
+    out = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, check=True
+    )
+    return json.loads(out.stdout)
+
+
+def test_grid_only_where_matplotlib_draws_it():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [1, 2, 3], label="a")
+    axes = convert(fig)["attrs"]["axes"]
+    assert (axes["x"]["drawGrid"], axes["y"]["drawGrid"]) == (False, False)
+    ax.grid(True, axis="y")
+    axes = convert(fig)["attrs"]["axes"]
+    assert (axes["x"]["drawGrid"], axes["y"]["drawGrid"]) == (False, True)
+    ax.grid(True)
+    axes = convert(fig)["attrs"]["axes"]
+    assert (axes["x"]["drawGrid"], axes["y"]["drawGrid"]) == (True, True)
+
+
+def test_hidden_tick_labels_are_empty_text():
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [1, 2, 3], label="a")
+    ax.tick_params(labelbottom=False)
+    axes = convert(fig)["attrs"]["axes"]
+    assert _run_js(axes["x"]["axisLabelFormatter"].code, [0, 1.5]) == ["", ""]
+    assert "axisLabelFormatter" not in axes["y"]
+
+
+def test_tick_step_places_ticks_at_its_multiples():
+    from matplotlib.ticker import MultipleLocator
+
+    fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [1, 2, 3], label="a")
+    ax.yaxis.set_major_locator(MultipleLocator(0.5))
+    code = convert(fig)["attrs"]["axes"]["y"]["ticker"].code
+    ticks = _node(
+        f"const f = {code};\n"
+        "const opts = name => v => 'v' + v;\n"
+        "console.log(JSON.stringify(f(0.2, 1.6, 300, opts, null, null)));"
+    )
+    assert ticks == [
+        {"v": 0.5, "label": "v0.5"},
+        {"v": 1, "label": "v1"},
+        {"v": 1.5, "label": "v1.5"},
+    ]
+
+
+def test_tick_step_on_a_date_or_log_axis_is_a_problem():
+    client = DygraphClient().line(ir.Line(x=tuple(DAYS), y=(1, 2, 3)))
+    with pytest.raises(Unsupported, match="date axis"):
+        client.set_xtickstep(1.0)
+    client.set_yscale("log")
+    with pytest.raises(Unsupported, match="log axis"):
+        client.set_ytickstep(1.0)
+
+
+@pytest.mark.parametrize(
+    "template",
+    ["%Y-%m-%d", "%b %y", "%A %d %B", "%H:%M:%S %I%p", "day %j, 100%%", "<%m>"],
+)
+def test_date_format_matches_strftime(template):
+    from matplotlib.dates import DateFormatter
+
+    fig, ax = plt.subplots()
+    ax.plot(DAYS, [1, 2, 3], label="a")
+    ax.xaxis.set_major_formatter(DateFormatter(template))
+    axes = convert(fig)["attrs"]["axes"]
+    code = axes["x"]["axisLabelFormatter"].code
+    when = datetime.datetime(2024, 3, 5, 14, 7, 9)
+    label = _node(
+        f"const f = {code};\n"
+        "const opts = name => name === 'labelsUTC';\n"
+        "console.log(JSON.stringify(f(new Date(Date.UTC(2024, 2, 5, 14, 7, 9)), 0, opts, null)));"
+    )
+    import html
+
+    assert label == html.escape(when.strftime(template))
+    assert "valueFormatter" not in axes["x"]
+
+
+def test_unknown_date_directive_is_a_problem():
+    client = DygraphClient().line(ir.Line(x=tuple(DAYS), y=(1, 2, 3)))
+    with pytest.raises(Unsupported, match="dates like '%Y %Z'"):
+        client.set_xformat("%Y %Z")
+
+
+def test_categories_take_the_axis_order():
+    """Categories known to the axis before the data keep their positions."""
+    fig, ax = plt.subplots()
+    ax.xaxis.update_units(["a", "b", "c"])
+    ax.plot(["c", "a"], [1, 2], label="m")
+    config = convert(fig)
+    assert config["data"][0] == [0, 2]
+    assert '{"v": 1.0, "label": "b"}' in config["attrs"]["axes"]["x"]["ticker"].code
