@@ -133,3 +133,6 @@ The owner likes the idea: a dashboard chart exports to a static PDF through matp
 - Date formats: a strftime port in JS for the tick labels only; the hover keeps dygraphs' full date. Unknown directives (e.g. `%Z`) are problems.
 - `set_xunit` gives the category order of the axis.
 - 12 new tests (6 of them strftime templates, compared with Python's `strftime` in node); all fail on the old client. Checked in the browser.
+
+## [2026-12-18] decision | chartbridge is renamed to mplbridge
+Owner decision. The package and import are `mplbridge`; the format keeps the name chartir. Here: `dygraphs/chartbridge.py` → `dygraphs/mplbridge.py` (class `DygraphClient` unchanged), the `matplotlib` extra depends on `mplbridge`, the uv path source is `../mplbridge`, and the tests sit in `tests/dygraphs/test_mplbridge.py`. Older entries keep the old name; their commit hashes are mplbridge commits now.

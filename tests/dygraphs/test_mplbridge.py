@@ -1,4 +1,4 @@
-"""Dygraph.from_matplotlib and the chartbridge client: matplotlib → chartir → Dygraph.
+"""Dygraph.from_matplotlib and the mplbridge client: matplotlib → chartir → Dygraph.
 
 Expected configs are written by hand from the figures, not taken from the code.
 Line widths: matplotlib points * 96/72 = dygraphs pixels (1.5 pt → 2.0 px).
@@ -9,18 +9,18 @@ import warnings
 
 import pytest
 
-pytest.importorskip("chartbridge", reason="needs the matplotlib extra (chartbridge)")
+pytest.importorskip("mplbridge", reason="needs the matplotlib extra (mplbridge)")
 matplotlib = pytest.importorskip("matplotlib")
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
-from chartbridge import ir  # noqa: E402
-from chartbridge.client import Unsupported  # noqa: E402
-from chartbridge.read import read_axes  # noqa: E402
-from chartbridge.write import write  # noqa: E402
+from mplbridge import ir  # noqa: E402
+from mplbridge.client import Unsupported  # noqa: E402
+from mplbridge.read import read_axes  # noqa: E402
+from mplbridge.write import write  # noqa: E402
 
 from dygraphs import Dygraph  # noqa: E402
-from dygraphs.chartbridge import DygraphClient  # noqa: E402
+from dygraphs.mplbridge import DygraphClient  # noqa: E402
 
 DAYS = [datetime.datetime(2024, 1, day) for day in (1, 2, 3)]
 
@@ -491,7 +491,7 @@ def _run_js(code, values, *, axis_range=None):
     ],
 )
 def test_tick_format_matches_python(template):
-    from dygraphs.chartbridge import _formatter
+    from dygraphs.mplbridge import _formatter
 
     values = [0.0, 0.5, 2.5, 0.125, -0.4, -1234.567, 98765.4321, 0.012345, 1e-07]
     expected = [
@@ -502,7 +502,7 @@ def test_tick_format_matches_python(template):
 
 
 def test_tick_format_with_factor_and_auto_decimals():
-    from dygraphs.chartbridge import _formatter
+    from dygraphs.mplbridge import _formatter
 
     # Fractions shown as percent numbers: the value times 100, "{x:.0f}".
     assert _run_js(_formatter("{x:.0f}", 100.0, False, "y"), [0.25]) == ["25"]

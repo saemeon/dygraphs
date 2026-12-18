@@ -1,6 +1,6 @@
 # matplotlib coverage of DygraphClient
 
-Audit of 2026-12-18, against chartbridge 1222230 (chartir 0.3). It lists each chartbridge `Target` method and chartir field that dygraphs could show, but `DygraphClient` refuses or ignores. "Refused" means the client raises `Unsupported` and the user sees a problem. "Ignored" means the client draws the mark without that field, with no problem.
+Audit of 2026-12-18, against mplbridge 1222230 (chartir 0.3). It lists each mplbridge `Target` method and chartir field that dygraphs could show, but `DygraphClient` refuses or ignores. "Refused" means the client raises `Unsupported` and the user sees a problem. "Ignored" means the client draws the mark without that field, with no problem.
 
 Effort: S is less than half a day and needs no new JS. M needs a small JS function (a plotter, callback or formatter) and a browser check. L needs a new plotter or plugin of some size. "No" means dygraphs has no way to show it.
 
@@ -9,7 +9,7 @@ Effort: S is less than half a day and needs no new JS. M needs a small JS functi
 - See-through points (`rgba` colour).
 - Stepped areas and bands (`step-after`, through `stepPlot`).
 - Stems (group `stem`, through `Dygraph.stem_series`).
-- Later (chartir 0.3, chartbridge d5aae10): grid lines, hidden tick labels, tick steps, date formats (strftime), the category order from `set_xunit`.
+- Later (chartir 0.3, mplbridge d5aae10): grid lines, hidden tick labels, tick steps, date formats (strftime), the category order from `set_xunit`.
 - Two silent wrong outputs are now problems: horizontal areas (`fill_betweenx`) and error bars that mark limits (`lolims`, `uplims`).
 
 ## Refused today
@@ -55,6 +55,6 @@ Effort: S is less than half a day and needs no new JS. M needs a small JS functi
 | `Rule.offset` | left out | S | it is (0, 0) for matplotlib's lines |
 | `Figure.size` | dygraphs' default size | S | `Dygraph(width=, height=)` from size × dpi; owner decision: fixed pixels in a responsive Dash page |
 
-## Gaps in chartbridge
+## Gaps in mplbridge
 - Fixed in d5aae10: `set_xunit` now passes `Axis.categories`.
-- chartbridge drops the arrow of `annotate(..., arrowprops={})` with no note.
+- mplbridge drops the arrow of `annotate(..., arrowprops={})` with no note.

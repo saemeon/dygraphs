@@ -241,7 +241,7 @@ DatetimeIndex is auto-detected and formatted for the x-axis.
 ## From matplotlib
 
 `Dygraph.from_matplotlib(fig)` turns a matplotlib time-series figure into a
-Dygraph. [chartbridge](https://github.com/saemeon/chartbridge) reads the figure;
+Dygraph. [mplbridge](https://github.com/saemeon/mplbridge) reads the figure;
 install it with the `matplotlib` extra.
 
 ```python

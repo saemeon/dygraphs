@@ -146,7 +146,7 @@ chart.show()  # uses IPython.display.HTML
 ## From matplotlib
 
 `Dygraph.from_matplotlib(fig)` turns a matplotlib time-series figure into a
-Dygraph. [chartbridge](https://github.com/saemeon/chartbridge) reads the figure;
+Dygraph. [mplbridge](https://github.com/saemeon/mplbridge) reads the figure;
 install it with the `matplotlib` extra.
 
 ```python
@@ -358,7 +358,7 @@ button = DyModebarButton(trigger=chart)
 | `.to_dict()` | — | Plain dict (framework-agnostic) |
 | `.to_js()` | — | Dict with JS code as `__JS__` marker strings (JSON-safe) |
 | `Dygraph.from_csv(path)` | — | Load from CSV file |
-| `Dygraph.from_matplotlib(fig)` | — | Convert a matplotlib figure (via chartbridge) |
+| `Dygraph.from_matplotlib(fig)` | — | Convert a matplotlib figure (via mplbridge) |
 
 ### Declarative Dataclasses
 

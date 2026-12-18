@@ -1,4 +1,4 @@
-"""A chartbridge client: chartir, the format chartbridge reads matplotlib into, to a Dygraph.
+"""A mplbridge client: chartir, the format mplbridge reads matplotlib into, to a Dygraph.
 
 Needs the ``matplotlib`` extra (``pip install dygraphs[matplotlib]``).
 """
@@ -11,8 +11,8 @@ import re
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from chartbridge import ir
-from chartbridge.client import ChartClient, Unsupported
+from mplbridge import ir
+from mplbridge.client import ChartClient, Unsupported
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -58,7 +58,7 @@ PX_PER_PT = 96 / 72
 
 
 class DygraphClient(ChartClient):
-    """Build a `Dygraph` from chartir, through chartbridge's target protocol.
+    """Build a `Dygraph` from chartir, through mplbridge's target protocol.
 
     dygraphs draws series on one shared x column. The client puts the x values
     of all series together; a series has no value (null) at the x values of the
@@ -1121,7 +1121,7 @@ def _px(points: float) -> float:
 
 
 def _alpha(color: str) -> float:
-    """Return the opacity of "#rrggbbaa", rounded as chartbridge's clients do."""
+    """Return the opacity of "#rrggbbaa", rounded as mplbridge's clients do."""
     return round(int(color[7:9] or "ff", 16) / 255, 2)
 
 

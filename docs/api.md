@@ -94,7 +94,7 @@
 
 ## matplotlib
 
-::: dygraphs.chartbridge.DygraphClient
+::: dygraphs.mplbridge.DygraphClient
 
 ## Utilities
 

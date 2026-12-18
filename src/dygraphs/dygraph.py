@@ -4090,8 +4090,8 @@ class Dygraph:
     def from_matplotlib(cls, fig: Any, *, strict: bool = False) -> Dygraph:
         """Create a Dygraph from a matplotlib figure or Axes.
 
-        Python-only; R dygraphs has no equivalent. chartbridge reads the figure
-        into its chart format, and `dygraphs.chartbridge.DygraphClient` writes
+        Python-only; R dygraphs has no equivalent. mplbridge reads the figure
+        into its chart format, and `dygraphs.mplbridge.DygraphClient` writes
         that into a Dygraph. Needs the ``matplotlib`` extra.
 
         Parameters
@@ -4123,10 +4123,10 @@ class Dygraph:
         import dataclasses
         import warnings
 
-        from chartbridge.read import read_axes, read_figure
-        from chartbridge.write import write
+        from mplbridge.read import read_axes, read_figure
+        from mplbridge.write import write
 
-        from dygraphs.chartbridge import DygraphClient
+        from dygraphs.mplbridge import DygraphClient
 
         unread: tuple[str, ...] = ()
         if hasattr(fig, "get_xlim"):

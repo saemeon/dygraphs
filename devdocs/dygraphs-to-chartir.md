@@ -1,12 +1,12 @@
 # Reader: a Dygraph into chartir
 
-Design note for a reader that is not built yet (ROADMAP Ideas; owner likes the idea, 2026-12-18). Purpose: a dashboard chart exports to a static PDF through matplotlib, or to other chartbridge clients. It is the reverse of `DygraphClient`. Checked against `Dygraph` and chartir 0.3 (chartbridge 1222230) on 2026-12-18.
+Design note for a reader that is not built yet (ROADMAP Ideas; owner likes the idea, 2026-12-18). Purpose: a dashboard chart exports to a static PDF through matplotlib, or to other mplbridge clients. It is the reverse of `DygraphClient`. Checked against `Dygraph` and chartir 0.3 (mplbridge 1222230) on 2026-12-18.
 
 ## Shape
-- Entry point: `dygraphs.chartbridge.read_dygraph(dg) -> ir.Figure`, in the `matplotlib` extra next to `DygraphClient`. chartbridge keeps no dygraphs code.
+- Entry point: `dygraphs.mplbridge.read_dygraph(dg) -> ir.Figure`, in the `matplotlib` extra next to `DygraphClient`. mplbridge keeps no dygraphs code.
 - Input: `dg.to_dict()`, so a chart built in Python and one restored from a config read the same. The data is in the config: the x column, then one column per series; a cell is a number, None, or `[low, mid, high]` with custom bars.
 - Output: one `ir.Figure` with one `ir.Chart`. A `sync_group` of several `Dygraph` objects could become one figure of several charts later.
-- Every option that has no chartir field goes to `Chart.unread`, one note per option, in the form `"dygraphs <option>: <why>"`, for example `"dygraphs range_selector: interactive"`. chartbridge's `write` turns these into problems, so the user sees what the export leaves out. Options at their default values are not reported.
+- Every option that has no chartir field goes to `Chart.unread`, one note per option, in the form `"dygraphs <option>: <why>"`, for example `"dygraphs range_selector: interactive"`. mplbridge's `write` turns these into problems, so the user sees what the export leaves out. Options at their default values are not reported.
 - The reader writes what the chart shows on load: the current window as limits, hidden series left out. Notes say what was lost.
 - Groups of unread options: (a) static look that matplotlib has but chartir lacks; (b) interactive, with no static equivalent; (c) only for dygraphs. Groups (a) are candidates for new chartir fields, which would help the matplotlib reader too.
 
@@ -140,6 +140,6 @@ Design note for a reader that is not built yet (ROADMAP Ideas; owner likes the i
 | `plugin`, `dependency`, `css` | unread (c) | |
 
 ## Open questions
-- Lossless round trip: chartir has `Figure.meta` (free metadata). The reader could put all unread options under `meta["dygraphs"]`, and `DygraphClient` could read them back, so dygraphs → chartir → dygraphs loses nothing while other clients ignore the field. `meta` is per figure, not per chart or series; that needs a chartbridge decision.
+- Lossless round trip: chartir has `Figure.meta` (free metadata). The reader could put all unread options under `meta["dygraphs"]`, and `DygraphClient` could read them back, so dygraphs → chartir → dygraphs loses nothing while other clients ignore the field. `meta` is per figure, not per chart or series; that needs an mplbridge decision.
 - Roller and rebase: write the values as shown (proposed above) or the raw data with a note?
 - New chartir fields for group (a): grid, axis style, SI suffixes and a display time zone are the ones that matplotlib charts use most.

@@ -233,52 +233,6 @@ wheels = [
 ]
 
 [[package]]
-name = "chartbridge"
-source = { editable = "../chartbridge" }
-dependencies = [
-    { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
-    { name = "numpy", version = "2.4.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "matplotlib", specifier = ">=3.8" },
-    { name = "numpy", specifier = ">=1.24" },
-    { name = "plotly", marker = "extra == 'plotly'", specifier = ">=5" },
-]
-provides-extras = ["plotly"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mike" },
-    { name = "mkdocs" },
-    { name = "mkdocs-material" },
-    { name = "mkdocstrings", extras = ["python"] },
-    { name = "pandas", specifier = ">=2" },
-    { name = "plotly", specifier = ">=5" },
-    { name = "prek" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "ruff" },
-    { name = "seaborn", specifier = ">=0.13.2" },
-    { name = "ty" },
-]
-doc = [
-    { name = "mike" },
-    { name = "mkdocs" },
-    { name = "mkdocs-material" },
-    { name = "mkdocstrings", extras = ["python"] },
-]
-test = [
-    { name = "pandas", specifier = ">=2" },
-    { name = "plotly", specifier = ">=5" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-]
-
-[[package]]
 name = "click"
 version = "8.3.2"
 source = { registry = "https://pypi.org/simple" }
@@ -751,7 +705,7 @@ dash = [
     { name = "dash-wrap" },
 ]
 matplotlib = [
-    { name = "chartbridge" },
+    { name = "mplbridge" },
     { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pandas", version = "3.0.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
@@ -804,13 +758,13 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "chartbridge", marker = "extra == 'matplotlib'", editable = "../chartbridge" },
     { name = "dash", marker = "extra == 'all'", specifier = ">=2.9.0" },
     { name = "dash", marker = "extra == 'dash'", specifier = ">=2.9.0" },
     { name = "dash-capture", marker = "extra == 'all'", specifier = ">=0.0.14" },
     { name = "dash-capture", marker = "extra == 'dash'", specifier = ">=0.0.14" },
     { name = "dash-wrap", marker = "extra == 'all'", specifier = ">=0.0.1" },
     { name = "dash-wrap", marker = "extra == 'dash'", specifier = ">=0.0.1" },
+    { name = "mplbridge", marker = "extra == 'matplotlib'", editable = "../mplbridge" },
     { name = "pandas", marker = "extra == 'all'", specifier = ">=1.5.0" },
     { name = "pandas", marker = "extra == 'matplotlib'", specifier = ">=1.5.0" },
     { name = "pandas", marker = "extra == 'pandas'", specifier = ">=1.5.0" },
@@ -1728,6 +1682,52 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/29/33/c225eaf898634bdda489a6766fc35d1683c640bffe0e0acd10646b13536d/mkdocstrings_python-2.0.3.tar.gz", hash = "sha256:c518632751cc869439b31c9d3177678ad2bfa5c21b79b863956ad68fc92c13b8", size = 199083, upload-time = "2026-02-20T10:38:36.368Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/32/28/79f0f8de97cce916d5ae88a7bee1ad724855e83e6019c0b4d5b3fabc80f3/mkdocstrings_python-2.0.3-py3-none-any.whl", hash = "sha256:0b83513478bdfd803ff05aa43e9b1fca9dd22bcd9471f09ca6257f009bc5ee12", size = 104779, upload-time = "2026-02-20T10:38:34.517Z" },
+]
+
+[[package]]
+name = "mplbridge"
+source = { editable = "../mplbridge" }
+dependencies = [
+    { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "matplotlib", specifier = ">=3.8" },
+    { name = "numpy", specifier = ">=1.24" },
+    { name = "plotly", marker = "extra == 'plotly'", specifier = ">=5" },
+]
+provides-extras = ["plotly"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mike" },
+    { name = "mkdocs" },
+    { name = "mkdocs-material" },
+    { name = "mkdocstrings", extras = ["python"] },
+    { name = "pandas", specifier = ">=2" },
+    { name = "plotly", specifier = ">=5" },
+    { name = "prek" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "ruff" },
+    { name = "seaborn", specifier = ">=0.13.2" },
+    { name = "ty" },
+]
+doc = [
+    { name = "mike" },
+    { name = "mkdocs" },
+    { name = "mkdocs-material" },
+    { name = "mkdocstrings", extras = ["python"] },
+]
+test = [
+    { name = "pandas", specifier = ">=2" },
+    { name = "plotly", specifier = ">=5" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
 ]
 
 [[package]]
