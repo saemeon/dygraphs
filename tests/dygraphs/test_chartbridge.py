@@ -566,3 +566,15 @@ def test_horizontal_areas_and_limit_error_bars_are_problems():
         "DygraphClient cannot show a horizontal area",
         "DygraphClient cannot show error bars that mark limits",
     ]
+
+
+def test_see_through_points_and_stepped_areas():
+    fig, ax = plt.subplots()
+    ax.scatter([0, 1, 2], [1, 3, 2], color="#ff0000", alpha=0.5, label="p")
+    ax.fill_between([0, 1, 2], [2, 1, 3], step="post", label="f")
+    ax.fill_between([0, 1, 2], [3, 4, 5], [4, 6, 7], step="post", label="b")
+    attrs = convert(fig)["attrs"]
+    series = attrs["series"]
+    assert attrs["colors"][attrs["labels"].index("p") - 1] == "rgba(255, 0, 0, 0.5)"
+    assert series["f"]["stepPlot"] is True
+    assert series["b"]["stepPlot"] is True

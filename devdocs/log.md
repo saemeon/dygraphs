@@ -110,3 +110,6 @@ Owner decision, relayed by the coordinating session: "dygraphs should really cov
 
 ## [2026-12-18] done | Category x axes; horizontal areas and limit error bars refused
 Categories on x take the positions 0, 1, 2, ... in the order they first appear, with a ticker that names them and an x value formatter that names the hovered one; a mark that raises adds no category. Two silent wrong outputs found in the coverage audit now are problems: a horizontal area (`fill_betweenx`, `Area.orient`) was drawn as a vertical one, and error bars that mark limits (`lolims`, `uplims`) were drawn as plain bars. 3 new tests, all fail on the old client; one old test used string x to force an error and now uses mixed dates and numbers. Checked in the browser.
+
+## [2026-12-18] done | See-through points and stepped areas
+Points with an alpha below 1 take an `rgba(...)` colour, as lines already did. Areas and bands with `step-after` (`fill_between(step="post")`) set `stepPlot`; dygraphs fills steps and steps custom-bar bands. Stacked stepped areas stay a problem (not checked). 1 new test, fails on the old client; checked in the browser.

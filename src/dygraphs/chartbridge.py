@@ -109,8 +109,6 @@ class DygraphClient(ChartClient):
         """Add a series drawn as markers only."""
         if mark.sizes or mark.colors:
             raise Unsupported("DygraphClient cannot show points of different sizes")
-        if _alpha(mark.color) < 1:
-            raise Unsupported("DygraphClient cannot show see-through points")
         options = {"stroke_width": 0, **_marker(mark.shape, mark.size)}
         self._add("point", mark, list(mark.y), options)
         return self
@@ -124,8 +122,8 @@ class DygraphClient(ChartClient):
         """
         if mark.orient != "vertical":
             raise Unsupported("DygraphClient cannot show a horizontal area")
-        if mark.interpolate != "linear":
-            raise Unsupported("DygraphClient cannot show a stepped area")
+        if mark.interpolate not in ("linear", "step-after"):
+            raise Unsupported(f"DygraphClient cannot show steps {mark.interpolate!r}")
         _check_pattern(mark)
         alpha = _alpha(mark.color)
         if self._fill_alpha not in (None, alpha):
@@ -139,7 +137,10 @@ class DygraphClient(ChartClient):
             self._check_no_stack()
         # The value is the edge away from zero: the low one for an area below zero.
         value = low if not any(high) else high
-        self._add("area", mark, value, {"stroke_width": width}, low=low, high=high)
+        options: dict[str, Any] = {"stroke_width": width}
+        if mark.interpolate == "step-after":
+            options["step_plot"] = True
+        self._add("area", mark, value, options, low=low, high=high)
         self._series[-1]["on_zero"] = on_zero
         self._fill_alpha = alpha
         return self
