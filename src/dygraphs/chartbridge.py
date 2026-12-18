@@ -64,7 +64,9 @@ class DygraphClient(ChartClient):
     others. Areas, bands and error bars become dygraphs custom bars
     ``[low, value, high]``: the value of an area is its edge away from zero. As
     soon as one series has custom bars, all series get them, as dygraphs
-    requires. dygraphs has one x axis and the y axes "y" and "y2". Hollow
+    requires. Categories on x take the positions 0, 1, 2, ... in the order they
+    first appear, as in matplotlib, and their names show on the ticks and in the
+    legend. dygraphs has one x axis and the y axes "y" and "y2". Hollow
     markers (`ir.Line.filled`, `markerfill`) are drawn filled. Error bars at
     some points only (``errorevery``) give a band that narrows to the line
     between them, as dygraphs joins the ends of neighbouring points.
@@ -93,6 +95,7 @@ class DygraphClient(ChartClient):
         self._logscale: set[str] = set()
         self._tickers: dict[str, str] = {}
         self._formatters: dict[str, str] = {}
+        self._categories: dict[str, int] = {}
 
     # marks ------------------------------------------------------------------------
 
@@ -119,6 +122,8 @@ class DygraphClient(ChartClient):
         the other edge, if no series has custom bars. Otherwise the area is a
         band ``[low, high, high]`` with no line.
         """
+        if mark.orient != "vertical":
+            raise Unsupported("DygraphClient cannot show a horizontal area")
         if mark.interpolate != "linear":
             raise Unsupported("DygraphClient cannot show a stepped area")
         _check_pattern(mark)
@@ -160,12 +165,13 @@ class DygraphClient(ChartClient):
             self._check_x(list(part.x))
         if len({part.yaxis for part in parts}) > 1:
             raise Unsupported("DygraphClient cannot dodge bars on two y axes")
-        before = len(self._series)
+        before, categories = len(self._series), dict(self._categories)
         try:
             for part in parts:
                 self._add("dodge", part, list(part.height), {})
         except Unsupported:
             del self._series[before:]  # a method that raises changes nothing
+            self._categories = categories
             raise
         names = [s["name"] for s in self._series[before:]]
         for s in self._series[before:]:
@@ -200,6 +206,8 @@ class DygraphClient(ChartClient):
             if isinstance(part, ir.Bar):
                 if part.orient != "vertical" or part.colors:
                     raise Unsupported("DygraphClient stacks plain vertical bars only")
+            elif part.orient != "vertical":
+                raise Unsupported("DygraphClient cannot stack horizontal areas")
             elif part.interpolate != "linear":
                 raise Unsupported("DygraphClient cannot stack stepped areas")
             else:
@@ -210,7 +218,7 @@ class DygraphClient(ChartClient):
             raise Unsupported("DygraphClient cannot stack across two y axes")
         if len(alphas | ({self._fill_alpha} - {None})) > 1:
             raise Unsupported("DygraphClient cannot show fills of different opacity")
-        before = len(self._series)
+        before, categories = len(self._series), dict(self._categories)
         try:
             for part in parts:
                 width = 0
@@ -220,6 +228,7 @@ class DygraphClient(ChartClient):
                 self._add(kind, part, list(part.height), options)
         except Unsupported:
             del self._series[before:]  # a method that raises changes nothing
+            self._categories = categories
             raise
         names = [s["name"] for s in self._series[before:]]
         for s in self._series[before:]:
@@ -268,7 +277,7 @@ class DygraphClient(ChartClient):
         }
         if mark.xref == "data" and mark.x == mark.x2 and across_y:
             self._check_x([mark.x])
-            self._events.append({"x": mark.x, **line})
+            self._events.append({"x": self._position(mark.x), **line})
         elif mark.yref == "data" and mark.y == mark.y2 and across_x:
             if mark.yaxis != "y":
                 raise Unsupported("DygraphClient cannot show a limit on the y2 axis")
@@ -290,7 +299,12 @@ class DygraphClient(ChartClient):
         fill = _css(mark.color)
         if mark.xref == "data" and mark.yref == "axes" and (mark.y, mark.y2) == (0, 1):
             self._check_x([mark.x, mark.x2])
-            shading = {"from_": mark.x, "to": mark.x2, "color": fill, "axis": "x"}
+            shading = {
+                "from_": self._position(mark.x),
+                "to": self._position(mark.x2),
+                "color": fill,
+                "axis": "x",
+            }
         elif (
             mark.yref == "data" and mark.xref == "axes" and (mark.x, mark.x2) == (0, 1)
         ):
@@ -318,6 +332,7 @@ class DygraphClient(ChartClient):
         x, y = mark.x, mark.y
         if mark.arrow_x is not None and mark.arrow_y is not None:
             x, y = mark.arrow_x, mark.arrow_y
+        x = self._position(x)
         series = self._series_at(x, y, mark.yaxis)
         if series is None:
             raise Unsupported(
@@ -535,6 +550,12 @@ class DygraphClient(ChartClient):
                 dg.options(stacked_graph=True, fill_graph=True, **options)
             else:
                 dg.stacked_ribbon_group(list(names), axis=axis)
+        if self._categories:
+            names = list(self._categories)
+            if "x" not in self._tickers:
+                dg.axis("x", ticker=_ticker(range(len(names)), names))
+            if "x" not in self._formatters:
+                dg.axis("x", value_formatter=_naming(names))
         for axis in ("x", "y", "y2"):
             if axis in self._logscale:
                 dg.axis(axis, logscale=True)
@@ -610,8 +631,12 @@ class DygraphClient(ChartClient):
     ) -> None:
         """Keep a series; raise `Unsupported` before any change."""
         _check_axes(mark)
-        x = list(mark.x)
-        self._check_x(x)
+        self._check_x(list(mark.x))
+        categories = dict(self._categories)
+        for value in mark.x:
+            if isinstance(value, str):
+                categories.setdefault(value, len(categories))
+        x = [categories.get(value, value) for value in mark.x]
         if len(set(x)) != len(x):
             raise Unsupported(f"DygraphClient cannot show a {kind} with repeated x")
         if x:
@@ -634,16 +659,22 @@ class DygraphClient(ChartClient):
                 "options": options,
             }
         )
+        self._categories = categories
 
     def _check_x(self, values: list[Any]) -> None:
-        """Raise `Unsupported` unless the x values are all numbers or all dates."""
-        if any(isinstance(value, str) for value in values):
-            raise Unsupported("DygraphClient cannot show a category x axis")
+        """Raise `Unsupported` unless the x values are all numbers or all dates.
+
+        A category counts as a number: its position.
+        """
         kinds = {isinstance(value, datetime.datetime) for value in values}
         if self._dates is not None:
             kinds.add(self._dates)
         if len(kinds) > 1:
             raise Unsupported("DygraphClient cannot mix dates and numbers on x")
+
+    def _position(self, x: Any) -> Any:
+        """Return the position of a category, or x itself if it is no category."""
+        return self._categories.get(x, x) if isinstance(x, str) else x
 
     def _series_at(self, x: Any, y: Any, yaxis: str) -> str | None:
         """Return the name of the first series with the value y at x, if any."""
@@ -680,17 +711,6 @@ class DygraphClient(ChartClient):
         for slot, part in zip(slots, stacked, strict=True):
             ordered[slot] = part
         return ordered
-        rank = {name: i for i, name in reversed(list(enumerate(self._legend)))}
-        ordered = sorted(
-            self._series, key=lambda s: rank.get(s["name"], len(self._legend or ()))
-        )
-        # dygraphs stacks the first column on top: a stack's parts go in
-        # reverse, the lowest part last.
-        stacked = [s for s in self._series if s["kind"].startswith("stack")][::-1]
-        slots = [i for i, s in enumerate(ordered) if s["kind"].startswith("stack")]
-        for slot, part in zip(slots, stacked, strict=True):
-            ordered[slot] = part
-        return ordered
 
 
 def _ticker(ticks: Sequence[float], labels: Sequence[str]) -> str:
@@ -711,6 +731,14 @@ def _ticker(ticks: Sequence[float], labels: Sequence[str]) -> str:
         f" return {pairs}.filter(function(t) {{ return t.v >= min && t.v <= max; }});"
         " }"
     )
+
+
+def _naming(names: Sequence[str]) -> str:
+    """Return a dygraphs value formatter that names category positions."""
+    import html
+
+    escaped = _js([html.escape(name) for name in names])
+    return f"function(v) {{ var n = {escaped}[v]; return n === undefined ? v : n; }}"
 
 
 def _js(value: Any) -> str:
@@ -868,6 +896,8 @@ def _yerrors(errors: ir.ErrorBar) -> tuple[list[Any], list[Any]]:
         raise Unsupported("DygraphClient cannot show horizontal error bars")
     if not errors.ylow or not errors.yhigh:
         raise Unsupported("DygraphClient cannot show error bars without y ends")
+    if any((*errors.lolims, *errors.uplims, *errors.xlolims, *errors.xuplims)):
+        raise Unsupported("DygraphClient cannot show error bars that mark limits")
     return list(errors.ylow), list(errors.yhigh)
 
 

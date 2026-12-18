@@ -250,7 +250,7 @@ def test_area_below_zero_is_filled_line():
 def test_unsupported_mark_changes_nothing():
     client = DygraphClient().line(ir.Line(x=(0, 1), y=(1, 2), label="a"))
     with pytest.raises(Unsupported):
-        client.line(ir.Line(x=("a", "b"), y=(1, 2), label="b"))
+        client.line(ir.Line(x=tuple(DAYS[:2]), y=(1, 2), label="b"))
     with pytest.raises(Unsupported):
         client.area(ir.Area(x=(0, 0), height=(1, 2), bottom=(0, 0), color="#00000080"))
     assert [s["name"] for s in client._series] == ["a"]
@@ -527,3 +527,42 @@ def test_unknown_tick_format_is_a_problem():
     client = DygraphClient()
     with pytest.raises(Unsupported, match="tick labels like"):
         client.set_yformat("{x:>10.2f}")
+
+
+def test_categories_take_positions_and_names():
+    """matplotlib puts categories at 0, 1, 2 in the order they first appear."""
+    fig, ax = plt.subplots()
+    ax.bar(["b", "a"], [1, 2], label="n")
+    ax.plot(["a", "c"], [3, 4], label="m")
+    ax.text("c", 4, "top")
+    config = convert(fig)
+    assert config["data"] == [[0, 1, 2], [1.0, 2.0, None], [None, 3.0, 4.0]]
+    x = config["attrs"]["axes"]["x"]
+    assert '{"v": 0.0, "label": "b"}, {"v": 1.0, "label": "a"}' in x["ticker"].code
+    assert '{"v": 2.0, "label": "c"}' in x["ticker"].code
+    assert _run_js(x["valueFormatter"].code, [1, 2, 0.5]) == ["a", "c", 0.5]
+    assert config["annotations"][0]["x"] == 2
+
+
+def test_category_mark_that_fails_adds_no_category():
+    _fig, ax = plt.subplots()
+    ax.plot(["a", "b"], [1, 2], label="m")
+    client = DygraphClient()
+    bar = ir.Bar(x=("c",), height=(1.0,), bottom=(1.0,))
+    with pytest.raises(Unsupported):
+        client.bar(bar)
+    write(read_axes(ax), client)
+    code = client.to_dygraph().to_dict()["attrs"]["axes"]["x"]["ticker"].code
+    assert '"c"' not in code
+
+
+def test_horizontal_areas_and_limit_error_bars_are_problems():
+    _fig, ax = plt.subplots()
+    ax.plot([0, 1, 2], [1, 2, 3], label="a")
+    ax.fill_betweenx([0, 1, 2], [0, 1, 0])
+    ax.errorbar([1, 2], [1, 2], yerr=[0.1, 0.1], lolims=[True, False])
+    client = DygraphClient.from_chart(read_axes(ax))
+    assert client.problems == [
+        "DygraphClient cannot show a horizontal area",
+        "DygraphClient cannot show error bars that mark limits",
+    ]
