@@ -13,8 +13,6 @@ from chartbridge import ir
 from chartbridge.client import ChartClient, Unsupported
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from typing_extensions import Self
 
     from dygraphs.dygraph import Dygraph
@@ -298,13 +296,17 @@ class DygraphClient(ChartClient):
         self._periodicity = PERIODICITIES[unit]
         return self
 
-    def legend(self, labels: Sequence[str] = ()) -> Self:
-        """Show the legend always; with labels, their series come first, in that order.
+    def legend(self, legend: ir.Legend) -> Self:
+        """Show the legend always; its labels order the series, in entry order.
 
-        dygraphs lists every series in its legend, so series that are not in
-        `labels` follow them.
+        Called once per legend; the labels of later legends (e.g. the twin
+        axis's) follow. dygraphs lists every series in its legend, so series
+        whose label no legend has come last, and an entry no series carries is
+        not shown. Title, place, columns and frame are left to dygraphs.
         """
-        self._legend = list(labels)
+        if legend.scale is not None:
+            raise Unsupported("DygraphClient cannot show a colour bar")
+        self._legend = [*(self._legend or []), *(e.label for e in legend.entries)]
         return self
 
     # output -----------------------------------------------------------------------

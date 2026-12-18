@@ -92,3 +92,6 @@ chartbridge now gives the parts of a `dodge` group the shared x. Without a `dodg
 
 ## [2026-12-18] done | Client checked on chartbridge 0c9ffcd
 chartbridge now reports a dodge group that a target draws as overlapping parts. A test pins that dodged bars with error bars raise with `strict=True`. 22 client tests pass, 591 in `tests/dygraphs` and `tests/dash`; prek passes. The client needs no code change for 0c9ffcd.
+
+## [2026-12-18] done | Client on chartbridge's chartir 0.3 legends
+chartbridge 7b7ddd3 replaces `Chart.legend` and `legend_order` with `Chart.legends` and calls `Target.legend` once per `ir.Legend`. `DygraphClient.legend` orders the series by the entry labels, appending the labels of later legends (the twin axis's); a legend with a colour-bar `scale` is a problem. `Dygraph.from_matplotlib` gives a figure legend (`fig.legend`) to the figure's one chart. 23 client tests pass (the figure-legend test fails without that step), 592 in `tests/dygraphs` and `tests/dash`; prek passes. `uv.lock` picks up chartbridge's new dev dependency.

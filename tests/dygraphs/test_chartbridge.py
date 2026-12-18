@@ -276,14 +276,22 @@ def test_autoscaled_limits_are_left_to_dygraphs():
     assert attrs["axes"]["y"]["valueRange"] == [0, 5]
 
 
-def test_figure_unread_is_a_problem():
+def test_figure_legend_orders_series():
     fig, ax = plt.subplots()
     ax.plot([0, 1], [1, 2], label="a")
-    fig.legend()
-    with pytest.warns(UserWarning, match="not read: figure legend"):
-        Dygraph.from_matplotlib(fig)
-    with pytest.raises(ValueError, match="not read: figure legend"):
-        Dygraph.from_matplotlib(fig, strict=True)
+    ax.plot([0, 1], [2, 3], label="b")
+    fig.legend(handles=[ax.lines[1], ax.lines[0]], labels=["b", "a"])
+    attrs = convert(fig)["attrs"]
+    assert attrs["labels"][1:] == ["b", "a"]
+    assert attrs["legend"] == "always"
+
+
+def test_colour_bar_legend_is_a_problem():
+    client = DygraphClient()
+    scale = ir.Scale(type="linear", domain=(0.0, 1.0), range=("#000000ff", "#ffffffff"))
+    with pytest.raises(Unsupported, match="colour bar"):
+        client.legend(ir.Legend(scale=scale))
+    assert client._legend is None
 
 
 def test_bars_side_by_side_share_x_and_multi_column_plotter():

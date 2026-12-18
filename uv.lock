@@ -262,6 +262,7 @@ dev = [
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "ruff" },
+    { name = "seaborn", specifier = ">=0.13.2" },
     { name = "ty" },
 ]
 doc = [

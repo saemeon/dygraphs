@@ -4120,6 +4120,7 @@ class Dygraph:
         >>> ax.plot(df.index, df["temp"], label="temp")
         >>> chart = Dygraph.from_matplotlib(fig)
         """
+        import dataclasses
         import warnings
 
         from chartbridge.read import read_axes, read_figure
@@ -4136,6 +4137,10 @@ class Dygraph:
                 msg = f"the figure has {len(figure.charts)} charts; pass one Axes"
                 raise ValueError(msg)
             chart, unread = figure.charts[0], figure.unread
+            # A figure legend (fig.legend) belongs to the figure's one chart.
+            chart = dataclasses.replace(
+                chart, legends=(*chart.legends, *figure.legends)
+            )
         if strict and unread:
             msg = "not read: " + "; ".join(unread)
             raise ValueError(msg)
