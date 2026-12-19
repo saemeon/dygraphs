@@ -1696,18 +1696,23 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "great-tables", marker = "extra == 'gt'", specifier = ">=0.17" },
     { name = "matplotlib", specifier = ">=3.8" },
     { name = "numpy", specifier = ">=1.24" },
+    { name = "openpyxl", marker = "extra == 'excel'", specifier = ">=3.1" },
+    { name = "pandas", marker = "extra == 'gt'", specifier = ">=2" },
     { name = "plotly", marker = "extra == 'plotly'", specifier = ">=5" },
 ]
-provides-extras = ["plotly"]
+provides-extras = ["plotly", "excel", "gt"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "great-tables", specifier = ">=0.17" },
     { name = "mike" },
     { name = "mkdocs" },
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extras = ["python"] },
+    { name = "openpyxl", specifier = ">=3.1" },
     { name = "pandas", specifier = ">=2" },
     { name = "plotly", specifier = ">=5" },
     { name = "prek" },
@@ -1724,6 +1729,8 @@ doc = [
     { name = "mkdocstrings", extras = ["python"] },
 ]
 test = [
+    { name = "great-tables", specifier = ">=0.17" },
+    { name = "openpyxl", specifier = ">=3.1" },
     { name = "pandas", specifier = ">=2" },
     { name = "plotly", specifier = ">=5" },
     { name = "pytest" },

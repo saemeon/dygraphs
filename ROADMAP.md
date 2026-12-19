@@ -49,7 +49,7 @@ done when: mplbridge is on PyPI, the `[tool.uv.sources]` path source in `pyproje
 - Q: Publish mplbridge to PyPI before the next dygraphs release?
   - why: `dygraphs[matplotlib]` installs nothing without it, and CI fails while the path source is in `pyproject.toml`
   - options: done | later | drop
-  - proposed: publish mplbridge (the renamed chartbridge, commit 818fff0 or later; chartir 0.3), then pin `mplbridge>=` that release; the client needs chartir 0.3 (legends, `set_xunit`, grid, hidden labels, tick step)
+  - proposed: publish mplbridge (the renamed chartbridge, commit 818fff0 or later; chartir 0.3), the extra pins `mplbridge>=0.1.0a1`, the first release (prepared; 0.1.0a1 sorts before 0.1, so `>=0.1` would reject it); the client needs chartir 0.3 (legends, `set_xunit`, grid, hidden labels, tick step)
 
 ### Docs
 

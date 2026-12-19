@@ -136,3 +136,6 @@ The owner likes the idea: a dashboard chart exports to a static PDF through matp
 
 ## [2026-12-18] decision | chartbridge is renamed to mplbridge
 Owner decision. The package and import are `mplbridge`; the format keeps the name chartir. Here: `dygraphs/chartbridge.py` → `dygraphs/mplbridge.py` (class `DygraphClient` unchanged), the `matplotlib` extra depends on `mplbridge`, the uv path source is `../mplbridge`, and the tests sit in `tests/dygraphs/test_mplbridge.py`. Older entries keep the old name; their commit hashes are mplbridge commits now.
+
+## [2026-12-19] done | The matplotlib extra pins mplbridge>=0.1.0a1
+mplbridge's first release is 0.1.0a1, which sorts before 0.1, so `mplbridge>=0.1` rejected it even with `--pre`. A smoke test reads the pin from `pyproject.toml` and checks it admits 0.1.0a1; it failed on the old pin.
