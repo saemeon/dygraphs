@@ -24,6 +24,7 @@ Python port of the R dygraphs package, which wraps the dygraphs JavaScript libra
 
 ## Facts
 - Read `devdocs/memory.md` before larger tasks.
+- Develop directly on `main`; there is no `dev` branch. Creating a GitHub release publishes to PyPI.
 - `dygraph.py` is one large module on purpose, to mirror the R API one to one. Do not split it without a parity reason.
 - `tests/integration/test_r_parity.py` is the canonical parity test. It needs `Rscript` and the R `dygraphs` package and skips without them. Run it before any change to the JSON that `Dygraph` emits.
 - Browser tests in `tests/integration/` need Chrome and Selenium and skip without them.

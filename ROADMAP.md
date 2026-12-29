@@ -5,7 +5,6 @@ Python port of R dygraphs, with Dash and Shiny adapters.
 ## Todo
 - Dash and Shiny: honour `fixedtz` in `render_core.js` (tz-aware index); today the labels are in browser-local time, while `to_html()` uses the index time zone (log 2026-12-17)
 ## Review
-- [ ] [mplbridge on PyPI](#mplbridge-on-pypi) (owner)
 ## Ideas
 - Flask blueprint that serves `dash_render.js` as `<script src>` (as htmlwidgets does); worth it only when many charts per page make the duplicated callback bodies a payload problem
 - Real React component (`dash-dygraph`) for `Output("chart", "figure")` and interaction props (`hoverData`, `zoomData`, `clickData`); needs an npm build, so only if adoption justifies it
@@ -39,13 +38,6 @@ done when: `docs/index.md` shows the Shiny decorator path in the mental-model di
 #### Shiny capture
 done when: a `dygraph_strategy()` equivalent for shinycapture exports a dygraphs chart as PNG in a Shiny app
 - Optional phase.
-
-### matplotlib
-`Dygraph.from_matplotlib` through mplbridge (log 2026-12-18).
-
-#### mplbridge on PyPI
-done when: mplbridge is on PyPI, the `[tool.uv.sources]` path source in `pyproject.toml` is gone, and `uv sync --group test` passes in CI (owner)
-- mplbridge 0.0.1 is on PyPI (2026-12-29) and the path source is gone; left: a green CI run on the pushed `dev`.
 
 ### Docs
 

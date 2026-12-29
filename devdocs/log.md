@@ -145,3 +145,9 @@ Owner's decision; it replaces 0.1.0a1. mplbridge now requires matplotlib 3.10, a
 
 ## [2026-12-29] done | mplbridge comes from PyPI
 mplbridge 0.0.1 is on PyPI, so the uv path source `../mplbridge` is gone and `uv.lock` holds the PyPI release. To work on both at once: `uv pip install -e ../mplbridge` after `uv sync`.
+
+## [2026-12-29] done | 0.2.0 released, with mplbridge from PyPI
+dygraphs 0.2.0 is on PyPI; `dygraphs[matplotlib]` installs mplbridge 0.0.1. CI is green on Python 3.10 to 3.14, which closes the ROADMAP item "mplbridge on PyPI".
+
+## [2026-12-29] decision | Development happens on main
+Owner's decision: work goes directly to `main`; `dev` is no longer used.
