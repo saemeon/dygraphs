@@ -7,7 +7,7 @@ The format is loosely based on
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 (pre-1.0: minor and patch bumps may both contain new features).
 
-## Unreleased
+## [0.2.0] - 2026-12-29
 
 ### Added
 
