@@ -13,8 +13,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - `Dygraph.from_matplotlib(fig)` turns a matplotlib figure into a Dygraph,
   through mplbridge. Lines, steps, points, bars, areas and bands, error
-  bars, `axvline`, `axhline`, `axvspan`, `axhspan`, a twin y axis, titles,
-  labels and limits carry over; what dygraphs cannot show is left out with
+  bars, stacks, stems, `axvline`, `axhline`, `axvspan`, `axhspan`, texts on
+  data points, a twin y axis, categories, log scales, grid lines, tick
+  positions, names and formats, titles, labels and limits carry over; what dygraphs cannot show is left out with
   a warning, or raises with `strict=True`. Limits that followed the data
   are left to dygraphs' own autoscaling. Needs the new `matplotlib` extra.
 - `dygraphs.mplbridge.DygraphClient`, the mplbridge client behind it.

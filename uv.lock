@@ -764,7 +764,7 @@ requires-dist = [
     { name = "dash-capture", marker = "extra == 'dash'", specifier = ">=0.0.14" },
     { name = "dash-wrap", marker = "extra == 'all'", specifier = ">=0.0.1" },
     { name = "dash-wrap", marker = "extra == 'dash'", specifier = ">=0.0.1" },
-    { name = "mplbridge", marker = "extra == 'matplotlib'", editable = "../mplbridge" },
+    { name = "mplbridge", marker = "extra == 'matplotlib'", specifier = ">=0.0.1" },
     { name = "pandas", marker = "extra == 'all'", specifier = ">=1.5.0" },
     { name = "pandas", marker = "extra == 'matplotlib'", specifier = ">=1.5.0" },
     { name = "pandas", marker = "extra == 'pandas'", specifier = ">=1.5.0" },
@@ -1686,57 +1686,17 @@ wheels = [
 
 [[package]]
 name = "mplbridge"
-source = { editable = "../mplbridge" }
+version = "0.0.1"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "matplotlib", version = "3.10.9", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "matplotlib", version = "3.11.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "great-tables", marker = "extra == 'gt'", specifier = ">=0.17" },
-    { name = "matplotlib", specifier = ">=3.10" },
-    { name = "numpy", specifier = ">=1.24" },
-    { name = "openpyxl", marker = "extra == 'excel'", specifier = ">=3.1" },
-    { name = "pandas", marker = "extra == 'gt'", specifier = ">=2" },
-    { name = "plotly", marker = "extra == 'plotly'", specifier = ">=5" },
-]
-provides-extras = ["plotly", "excel", "gt"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "great-tables", specifier = ">=0.17" },
-    { name = "mike" },
-    { name = "mkdocs" },
-    { name = "mkdocs-gallery" },
-    { name = "mkdocs-material" },
-    { name = "mkdocstrings", extras = ["python"] },
-    { name = "openpyxl", specifier = ">=3.1" },
-    { name = "pandas", specifier = ">=2" },
-    { name = "plotly", specifier = ">=5" },
-    { name = "prek" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "ruff" },
-    { name = "seaborn", specifier = ">=0.13.2" },
-    { name = "ty" },
-]
-doc = [
-    { name = "mike" },
-    { name = "mkdocs" },
-    { name = "mkdocs-gallery" },
-    { name = "mkdocs-material" },
-    { name = "mkdocstrings", extras = ["python"] },
-]
-test = [
-    { name = "great-tables", specifier = ">=0.17" },
-    { name = "openpyxl", specifier = ">=3.1" },
-    { name = "pandas", specifier = ">=2" },
-    { name = "plotly", specifier = ">=5" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
+sdist = { url = "https://files.pythonhosted.org/packages/79/9b/a52edd419af7653e39205ae4d584faf684da18096b7abf11e06b749e0258/mplbridge-0.0.1.tar.gz", hash = "sha256:fc0347c3a91450e36dd2ba7896b64cdcb3b8d1cf4f4a5d9b04cf282ad764cd63", size = 156337, upload-time = "2026-12-29T16:26:20.457Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c3/d3/88e506789f9309665205a40af7b7471183e8ad7f7b678f1d760ca4257376/mplbridge-0.0.1-py3-none-any.whl", hash = "sha256:64ea90a35e6b8cbb136a4611d8eb7d7d30beb60994152b9e23643de1342fe7c6", size = 104297, upload-time = "2026-12-29T16:26:19.202Z" },
 ]
 
 [[package]]

@@ -142,3 +142,6 @@ mplbridge's first release is 0.1.0a1, which sorts before 0.1, so `mplbridge>=0.1
 
 ## [2026-12-29] decision | mplbridge's first release is 0.0.1; the extra pins mplbridge>=0.0.1
 Owner's decision; it replaces 0.1.0a1. mplbridge now requires matplotlib 3.10, as its reader never imported on older versions. The smoke test checks the pin against 0.0.1; it failed on the old pin.
+
+## [2026-12-29] done | mplbridge comes from PyPI
+mplbridge 0.0.1 is on PyPI, so the uv path source `../mplbridge` is gone and `uv.lock` holds the PyPI release. To work on both at once: `uv pip install -e ../mplbridge` after `uv sync`.

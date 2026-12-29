@@ -4,8 +4,8 @@ Python port of R dygraphs, with Dash and Shiny adapters.
 ## In progress
 ## Todo
 - Dash and Shiny: honour `fixedtz` in `render_core.js` (tz-aware index); today the labels are in browser-local time, while `to_html()` uses the index time zone (log 2026-12-17)
-- [ ] [mplbridge on PyPI](#mplbridge-on-pypi) (owner)
 ## Review
+- [ ] [mplbridge on PyPI](#mplbridge-on-pypi) (owner)
 ## Ideas
 - Flask blueprint that serves `dash_render.js` as `<script src>` (as htmlwidgets does); worth it only when many charts per page make the duplicated callback bodies a payload problem
 - Real React component (`dash-dygraph`) for `Output("chart", "figure")` and interaction props (`hoverData`, `zoomData`, `clickData`); needs an npm build, so only if adoption justifies it
@@ -45,11 +45,7 @@ done when: a `dygraph_strategy()` equivalent for shinycapture exports a dygraphs
 
 #### mplbridge on PyPI
 done when: mplbridge is on PyPI, the `[tool.uv.sources]` path source in `pyproject.toml` is gone, and `uv sync --group test` passes in CI (owner)
-- Until then the `matplotlib` extra and the test group need an mplbridge checkout at `../mplbridge`. CI cannot resolve that path source, so the CI install fails until mplbridge is on PyPI; the owner accepted this by merging the branch on 2026-12-18.
-- Q: Publish mplbridge to PyPI before the next dygraphs release?
-  - why: `dygraphs[matplotlib]` installs nothing without it, and CI fails while the path source is in `pyproject.toml`
-  - options: done | later | drop
-  - proposed: publish mplbridge (the renamed chartbridge, commit 818fff0 or later; chartir 0.3), the extra pins `mplbridge>=0.0.1`, the first release (prepared, 2026-12-29); the client needs chartir 0.3 (legends, `set_xunit`, grid, hidden labels, tick step)
+- mplbridge 0.0.1 is on PyPI (2026-12-29) and the path source is gone; left: a green CI run on the pushed `dev`.
 
 ### Docs
 

@@ -76,10 +76,6 @@ dev = [
     { include-group = "doc" },
 ]
 
-# mplbridge is not on PyPI yet: a sibling checkout until it is (ROADMAP.md).
-[tool.uv.sources]
-mplbridge = { path = "../mplbridge", editable = true }
-
 [build-system]
 requires = ["setuptools>=61.0", "wheel", "setuptools-scm>=8.0"]
 build-backend = "setuptools.build_meta"
