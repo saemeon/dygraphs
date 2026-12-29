@@ -466,6 +466,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#from-matplotlib" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From matplotlib
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#builder-methods" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -842,6 +853,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#from-matplotlib" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From matplotlib
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#builder-methods" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1066,6 +1088,7 @@
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>dygraphs<span class="w">            </span><span class="c1"># core only</span>
 pip<span class="w"> </span>install<span class="w"> </span>dygraphs<span class="o">[</span>dash<span class="o">]</span><span class="w">      </span><span class="c1"># + Plotly Dash adapter</span>
 pip<span class="w"> </span>install<span class="w"> </span>dygraphs<span class="o">[</span>shiny<span class="o">]</span><span class="w">     </span><span class="c1"># + Shiny for Python adapter</span>
+pip<span class="w"> </span>install<span class="w"> </span>dygraphs<span class="o">[</span>matplotlib<span class="o">]</span><span class="w">  </span><span class="c1"># + Dygraph.from_matplotlib</span>
 </code></pre></div>
 <h2 id="mental-model">Mental model<a class="headerlink" href="#mental-model" title="Permanent link">&para;</a></h2>
 <p>One builder, four rendering paths. The builder stays framework-agnostic;
@@ -1241,9 +1264,36 @@ in a cell auto-renders it inline via <code>_repr_html_</code>, the same UX as
 <td>CSV file</td>
 <td><code>Dygraph.from_csv("data.csv")</code></td>
 </tr>
+<tr>
+<td>matplotlib figure</td>
+<td><code>Dygraph.from_matplotlib(fig)</code></td>
+</tr>
 </tbody>
 </table>
 <p>DatetimeIndex is auto-detected and formatted for the x-axis.</p>
+<h2 id="from-matplotlib">From matplotlib<a class="headerlink" href="#from-matplotlib" title="Permanent link">&para;</a></h2>
+<p><code>Dygraph.from_matplotlib(fig)</code> turns a matplotlib time-series figure into a
+Dygraph. <a href="https://github.com/saemeon/mplbridge">mplbridge</a> reads the figure;
+install it with the <code>matplotlib</code> extra.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">dygraphs</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dygraph</span>
+
+<span class="n">days</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">date_range</span><span class="p">(</span><span class="s2">&quot;2024-01-01&quot;</span><span class="p">,</span> <span class="n">periods</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">()</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">days</span><span class="p">,</span> <span class="nb">range</span><span class="p">(</span><span class="mi">30</span><span class="p">),</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;sales&quot;</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">fill_between</span><span class="p">(</span><span class="n">days</span><span class="p">,</span> <span class="nb">range</span><span class="p">(</span><span class="o">-</span><span class="mi">5</span><span class="p">,</span> <span class="mi">25</span><span class="p">),</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="mi">35</span><span class="p">),</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">&quot;range&quot;</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">axvspan</span><span class="p">(</span><span class="n">days</span><span class="p">[</span><span class="mi">10</span><span class="p">],</span> <span class="n">days</span><span class="p">[</span><span class="mi">15</span><span class="p">],</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;grey&quot;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+
+<span class="n">chart</span> <span class="o">=</span> <span class="n">Dygraph</span><span class="o">.</span><span class="n">from_matplotlib</span><span class="p">(</span><span class="n">fig</span><span class="p">)</span>
+</code></pre></div>
+<p>Lines, steps, points, bars, areas and bands, error bars, <code>axvline</code>,
+<code>axhline</code>, <code>axvspan</code>, <code>axhspan</code>, a twin y axis, titles, labels and limits
+carry over. Areas, bands and error bars become dygraphs custom bars. What
+dygraphs cannot show (texts, horizontal bars, category axes, ...) is left out
+with a warning; <code>strict=True</code> raises instead.</p>
 <h2 id="builder-methods">Builder Methods<a class="headerlink" href="#builder-methods" title="Permanent link">&para;</a></h2>
 <p>All configuration uses method chaining, mirroring the R package's pipe operator:</p>
 <div class="highlight"><pre><span></span><code><span class="n">chart</span> <span class="o">=</span> <span class="p">(</span>
