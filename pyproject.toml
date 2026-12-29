@@ -42,7 +42,7 @@ pandas = ["pandas>=1.5.0"]
 dash = ["dash>=2.9.0", "dash-wrap>=0.0.1", "dash-capture>=0.0.14"]
 shiny = ["shiny>=0.6.0"]
 # mplbridge reads matplotlib figures for Dygraph.from_matplotlib.
-matplotlib = ["mplbridge>=0.1.0a1", "pandas>=1.5.0"]
+matplotlib = ["mplbridge>=0.0.1", "pandas>=1.5.0"]
 all = [
     "pandas>=1.5.0",
     "dash>=2.9.0",

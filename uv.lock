@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -1697,7 +1697,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "great-tables", marker = "extra == 'gt'", specifier = ">=0.17" },
-    { name = "matplotlib", specifier = ">=3.8" },
+    { name = "matplotlib", specifier = ">=3.10" },
     { name = "numpy", specifier = ">=1.24" },
     { name = "openpyxl", marker = "extra == 'excel'", specifier = ">=3.1" },
     { name = "pandas", marker = "extra == 'gt'", specifier = ">=2" },
@@ -1710,6 +1710,7 @@ dev = [
     { name = "great-tables", specifier = ">=0.17" },
     { name = "mike" },
     { name = "mkdocs" },
+    { name = "mkdocs-gallery" },
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extras = ["python"] },
     { name = "openpyxl", specifier = ">=3.1" },
@@ -1725,6 +1726,7 @@ dev = [
 doc = [
     { name = "mike" },
     { name = "mkdocs" },
+    { name = "mkdocs-gallery" },
     { name = "mkdocs-material" },
     { name = "mkdocstrings", extras = ["python"] },
 ]

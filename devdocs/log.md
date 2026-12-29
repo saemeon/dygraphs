@@ -139,3 +139,6 @@ Owner decision. The package and import are `mplbridge`; the format keeps the nam
 
 ## [2026-12-19] done | The matplotlib extra pins mplbridge>=0.1.0a1
 mplbridge's first release is 0.1.0a1, which sorts before 0.1, so `mplbridge>=0.1` rejected it even with `--pre`. A smoke test reads the pin from `pyproject.toml` and checks it admits 0.1.0a1; it failed on the old pin.
+
+## [2026-12-29] decision | mplbridge's first release is 0.0.1; the extra pins mplbridge>=0.0.1
+Owner's decision; it replaces 0.1.0a1. mplbridge now requires matplotlib 3.10, as its reader never imported on older versions. The smoke test checks the pin against 0.0.1; it failed on the old pin.
